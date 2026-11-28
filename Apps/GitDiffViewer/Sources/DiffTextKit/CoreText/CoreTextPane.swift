@@ -85,6 +85,9 @@ package final class CoreTextPane: DiffTextPane {
         self.rendered = rendered
         gutterView.rendered = rendered
         minimapView.rendered = rendered
+        // As TextKit 2's pane does (`apply(_:keepingScroll:)`): the band of a gap at the top of the file sits above
+        // the first row, in place of the pane's own inset, so the rows line up with a TextKit 2 pane's.
+        canvasView.topInset = Double(max(DiffPaneMetrics.containerInset, rendered.bandAbove))
         let (text, _) = Self.convert(rendered: rendered, decorations: nil)
         canvasView.show(text, keepingAnchor: keepingScroll)
     }

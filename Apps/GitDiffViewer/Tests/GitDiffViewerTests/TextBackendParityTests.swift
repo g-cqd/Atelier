@@ -66,16 +66,7 @@ struct TextBackendCoreTextGeometryTests {
         fixture: TextBackendParity.Fixture,
         width: CGFloat?
     ) throws {
-        // Disclosed M1 gap, not this test's to hide: CoreText does not draw a gap's band yet (a core-engine
-        // extension, not an adapter fix). The wrap-boundary and bidi gaps once measured at 400 pt for longLines,
-        // rightToLeft and bidiControls no longer reproduce as of D43's rebase, so only gapsAndFillers is left here.
-        if fixture == .gapsAndFillers {
-            withKnownIssue("CoreTextBackend M1: gap bands are not yet at parity") {
-                try TextBackendParity.checkCoreTextGeometry(fixture, width: width)
-            }
-        } else {
-            try TextBackendParity.checkCoreTextGeometry(fixture, width: width)
-        }
+        try TextBackendParity.checkCoreTextGeometry(fixture, width: width)
     }
 }
 
