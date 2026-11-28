@@ -47,13 +47,30 @@ package final class DiffPaneTextView: NSTextView {
         onLayout?()
     }
 
-    /// TextKit calls it at the end of every viewport layout, as the viewport layout controller's delegate.
-    package override func textViewportLayoutControllerDidLayout(
-        _ textViewportLayoutController: NSTextViewportLayoutController
-    ) {
-        super.textViewportLayoutControllerDidLayout(textViewportLayoutController)
-        onViewportLayout?()
-    }
+    #if canImport(AppKit, _version: 2700)
+        /// TextKit calls it at the end of every viewport layout, as the viewport layout controller's delegate.
+        package override func textViewportLayoutControllerDidLayout(
+            _ textViewportLayoutController: NSTextViewportLayoutController
+        ) {
+            super.textViewportLayoutControllerDidLayout(textViewportLayoutController)
+            onViewportLayout?()
+        }
+    #else
+        /// TextKit calls it at the end of every viewport layout, as the viewport layout controller's delegate. Before
+        /// the macOS 27 SDK, NSTextView implemented it without declaring it, so it is not overridden by name: this
+        /// takes the selector, and calls NSTextView's own implementation, found at run time, where super would.
+        @objc func textViewportLayoutControllerDidLayout(_ textViewportLayoutController: NSTextViewportLayoutController)
+        {
+            let selector = #selector(textViewportLayoutControllerDidLayout(_:))
+            if NSTextView.instancesRespond(to: selector),
+                let implementation = class_getMethodImplementation(NSTextView.self, selector)
+            {
+                typealias DidLayout = @convention(c) (NSTextView, Selector, NSTextViewportLayoutController) -> Void
+                unsafeBitCast(implementation, to: DidLayout.self)(self, selector, textViewportLayoutController)
+            }
+            onViewportLayout?()
+        }
+    #endif
 
     package override func viewDidEndLiveResize() {
         super.viewDidEndLiveResize()
