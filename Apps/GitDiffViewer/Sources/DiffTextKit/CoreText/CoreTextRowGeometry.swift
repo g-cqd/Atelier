@@ -1,6 +1,6 @@
+import AemiTextCanvas
+import AemiTextRendering
 package import AppKit
-import AtelierTextRendering
-import AtelierTextView
 
 /// Where a CoreText pane's rows lie, read from its `TextCanvasView` (text-renderer.md §4.2).
 @MainActor

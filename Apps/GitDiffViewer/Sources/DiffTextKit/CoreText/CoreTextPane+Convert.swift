@@ -1,10 +1,10 @@
+import AemiTextRendering
 import AppKit
 import AtelierSyntaxModel
-import AtelierTextRendering
 import DiffRendering
 import Foundation
 
-/// `RenderedText`/`DiffDecorations` (TextKit-shaped: UTF-16, `NSColor`) converted to `AtelierTextRendering`'s
+/// `RenderedText`/`DiffDecorations` (TextKit-shaped: UTF-16, `NSColor`) converted to `AemiTextRendering`'s
 /// backend-neutral model (UTF-8 bytes, `ColorRef`), for `CoreTextPane` to show.
 extension CoreTextPane {
     /// The text and its decoration layers for `rendered`, coloured from `decorations` when given.
@@ -133,7 +133,7 @@ extension CoreTextPane {
     }
 }
 
-/// A row's UTF-16 offsets (`DiffDecorations`' unit) mapped to UTF-8 byte offsets (`AtelierTextRendering`'s).
+/// A row's UTF-16 offsets (`DiffDecorations`' unit) mapped to UTF-8 byte offsets (`AemiTextRendering`'s).
 struct RowUnits {
     let utf8: [UInt8]
     private let utf16ToByte: [Int]

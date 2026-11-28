@@ -27,7 +27,9 @@ let package = Package(
         .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "32f1d61e0ee2fe19af99c1c1a040f1fbdae91d4a"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "fdcf306b1ffbbd29161df787ae2ea97e56718d2c")
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "fdcf306b1ffbbd29161df787ae2ea97e56718d2c"),
+        // The CoreText renderer and its canvas, extracted from AtelierCore and hardened (AemiTextUI docs/design).
+        .package(url: "https://github.com/g-cqd/AemiTextUI.git", revision: "aebc2c6341367ee06f6fdc4a91fe81d41a12deee")
     ],
     targets: [
         // Re-exports the core diff, lexers and language vocabulary under the app's own module name.
@@ -67,8 +69,8 @@ let package = Package(
             dependencies: [
                 "DiffCore", "DiffRendering", .product(name: "AtelierDiagnostics", package: "AtelierCore"),
                 .product(name: "AtelierSyntaxModel", package: "AtelierCore"),
-                .product(name: "AtelierTextRendering", package: "AtelierCore"),
-                .product(name: "AtelierTextView", package: "AtelierCore"),
+                .product(name: "AemiTextRendering", package: "AemiTextUI"),
+                .product(name: "AemiTextCanvas", package: "AemiTextUI"),
                 .product(name: "AemiCore", package: "aemi")
             ],
             swiftSettings: strict

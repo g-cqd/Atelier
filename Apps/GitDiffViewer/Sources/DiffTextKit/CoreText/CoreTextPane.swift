@@ -1,7 +1,7 @@
+import AemiTextCanvas
+import AemiTextRendering
 package import AppKit
 import AtelierSyntaxModel
-import AtelierTextRendering
-import AtelierTextView
 package import DiffRendering
 import Foundation
 
@@ -11,7 +11,7 @@ import Foundation
 ///
 /// Drawing only (text-renderer.md §5 M1): `hoverHit`/`anchorRect` answer nothing yet, `setRowSpacing` is a no-op
 /// (split alignment is a follow-up hand-back), and a decoration change rebuilds the shown `StyledText` to recolour
-/// its runs — spec §3.2 wants colour to never force new layout, which needs `AtelierTextRendering` to separate
+/// its runs — spec §3.2 wants colour to never force new layout, which needs `AemiTextRendering` to separate
 /// layout-affecting runs from colour-only ones; that split is a follow-up. Gap bands (the empty rows around a
 /// revealed hunk) are not drawn yet either: they need a per-row trailing space in `LayoutConfiguration`/`HeightIndex`
 /// that does not exist yet.
