@@ -112,7 +112,8 @@ struct LanguageServerSessionInitializationTests {
         )
         await transport.sink.waitForCount(1)
         let initialize = try JSONDecoder().decode(SentRequest.self, from: unframe(await transport.sink.all[0]))
-        let capabilities = nestedValue(depth: LSPConnection.maximumResultDepth + 16)
+        // One level past the cap: deeper overflows a pool thread's stack under ThreadSanitizer, whose frames are larger.
+        let capabilities = nestedValue(depth: LSPConnection.maximumResultNesting + 1)
         transport.deliver(
             LSPFrameCodec.frame(
                 try JSONRPCMessage.response(id: initialize.id, result: .object(["capabilities": capabilities]))

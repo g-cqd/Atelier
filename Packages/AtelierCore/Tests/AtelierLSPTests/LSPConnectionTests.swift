@@ -301,11 +301,30 @@ struct LSPConnectionDepthTests {
         let id = try #require(
             try JSONDecoder().decode(SentEnvelope.self, from: unframe(await transport.sink.all[0])).id
         )
-        // Past the cap, yet shallow enough for the default depth to decode on a pool thread.
-        let result = nestedValue(depth: LSPConnection.maximumResultDepth + 16)
+        // One level past the cap, which keeps the reply shallow enough to encode and decode recursively on a pool
+        // thread's 512 KiB stack under ThreadSanitizer too, whose frames are several times larger.
+        let result = nestedValue(depth: LSPConnection.maximumResultNesting + 1)
         transport.deliver(LSPFrameCodec.frame(try JSONRPCMessage.response(id: id, result: result)))
 
         let error = await #expect(throws: LSPConnectionError.self) { try await request.value }
         #expect(error?.isMalformedResponse == true)
+    }
+
+    /// The cap is where the documentation says: as deep as it allows decodes, one level deeper does not.
+    @Test(arguments: [false, true])
+    func `a result decodes up to the nesting cap and not one level past it`(arrays: Bool) throws {
+        func payload(_ depth: Int) -> Data {
+            if arrays {
+                return Data((String(repeating: "[", count: depth) + "1" + String(repeating: "]", count: depth)).utf8)
+            }
+            return (try? JSONEncoder().encode(nestedValue(depth: depth))) ?? Data()
+        }
+        let cap = LSPConnection.maximumResultNesting
+        #expect(throws: Never.self) {
+            _ = try LSPConnection.decodeResult(JSONValue.self, from: payload(cap), method: "deep")
+        }
+        #expect(throws: LSPConnectionError.self) {
+            _ = try LSPConnection.decodeResult(JSONValue.self, from: payload(cap + 1), method: "deep")
+        }
     }
 }

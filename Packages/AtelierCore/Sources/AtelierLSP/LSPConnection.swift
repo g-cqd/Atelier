@@ -17,10 +17,17 @@ public enum LSPConnectionError: Error, Sendable, Equatable {
 /// notifications, and answers to the server's own requests. A request whose task is cancelled throws
 /// `CancellationError` and sends `$/cancelRequest`. Nothing is read until ``start()`` runs the read loop.
 public actor LSPConnection {
-    /// The deepest nesting a result is decoded to. The decode recurses once per level on this actor's executor, whose
-    /// threads have about 512 KiB of stack: a reply 300 levels deep, which the parser's own limit of 512 admits,
-    /// overflows it. The results a client reads nest a handful of levels.
+    /// The decoder's depth limit for a result. The decode recurses on this actor's executor, whose threads have about
+    /// 512 KiB of stack: a reply 300 levels deep, which the parser's own limit of 512 admits, overflows it. The results a
+    /// client reads nest a handful of levels.
+    ///
+    /// The decoder counts two of its levels for each container (the container, then its member's value), so this
+    /// admits ``maximumResultNesting`` nested objects or arrays, not 64.
     static let maximumResultDepth = 64
+
+    /// The deepest nesting of objects or arrays a result may have: half ``maximumResultDepth``, less the value at the
+    /// bottom.
+    static let maximumResultNesting = maximumResultDepth / 2 - 1
 
     private static let logger = Logger(subsystem: "Atelier.LSP", category: "LSPConnection")
 
