@@ -11,6 +11,9 @@ package final class DiffPaneTextView: NSTextView {
 
     /// Called at the end of each layout pass, once TextKit has laid out what shows.
     package var onLayout: (() -> Void)?
+    /// Called each time TextKit has laid out the viewport, a scroll's included: a scroll lays the viewport out without
+    /// a layout pass of the view, so ``onLayout`` does not see the rows it brings in.
+    package var onViewportLayout: (() -> Void)?
     /// Called when a live resize of the window ends.
     package var onLiveResizeEnd: (() -> Void)?
 
@@ -42,6 +45,14 @@ package final class DiffPaneTextView: NSTextView {
     package override func layout() {
         super.layout()
         onLayout?()
+    }
+
+    /// TextKit calls it at the end of every viewport layout, as the viewport layout controller's delegate.
+    package override func textViewportLayoutControllerDidLayout(
+        _ textViewportLayoutController: NSTextViewportLayoutController
+    ) {
+        super.textViewportLayoutControllerDidLayout(textViewportLayoutController)
+        onViewportLayout?()
     }
 
     package override func viewDidEndLiveResize() {

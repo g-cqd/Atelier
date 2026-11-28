@@ -142,6 +142,7 @@ extension DiffTextViewCoordinator {
                 }
             }
         (textView as? DiffPaneTextView)?.onLayout = { [weak self] in self?.layoutDidEnd() }
+        (textView as? DiffPaneTextView)?.onViewportLayout = { [weak self] in self?.decorationStore.viewportDidLayout() }
     }
 
     @objc package func viewportDidResize(_ notification: Notification) {

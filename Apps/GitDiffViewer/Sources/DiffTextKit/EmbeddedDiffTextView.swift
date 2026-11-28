@@ -149,6 +149,9 @@ package struct EmbeddedDiffTextView: NSViewRepresentable {
         )
         context.coordinator.textView = textView
         context.coordinator.gutterView = gutterView
+        // The list's scroll lays out the rows of an unwrapped card as they come into view, which TextKit does not
+        // validate again: they take their colours when they show.
+        textView.onViewportLayout = { [weak store = context.coordinator.decorationStore] in store?.viewportDidLayout() }
         if let layoutManager = textView.textLayoutManager {
             context.coordinator.decorationStore.install(on: layoutManager, retainsLayout: true)
         }

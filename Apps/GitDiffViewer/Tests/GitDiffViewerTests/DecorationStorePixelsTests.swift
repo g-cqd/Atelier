@@ -186,6 +186,22 @@ struct DecorationStorePixelsTests {
         #expect(try pane.pixels().differing(from: try fresh.pixels(), in: pane.bounds) == 0)
     }
 
+    /// A card taller than the list's window, as most are: the colours land while it shows its top, and its rows lower
+    /// down, which the list's scroll shows next, must be coloured the first time they show, not only once the card has
+    /// been scrolled away and shown again.
+    @Test(arguments: [WrapMode.none, .viewport])
+    func `a long card in the list is coloured all the way down the first time it is scrolled`(mode: WrapMode) throws {
+        let diff = DiffRenderer.render(oldText: Self.longText, newText: Self.longText, language: .swift)
+        let rendered = try #require(diff.new)
+        let list = try ListedDecoratedCard(diff: diff, mode: mode)
+        list.update(decorations: try Self.longDecorations(refined: false))
+
+        list.scrollToBottom()
+
+        let lastRow = rendered.rows.count - 1
+        #expect(try list.renderingColor(at: rendered.lineStarts[lastRow]) == rendered.palette.color(for: .keyword))
+    }
+
     @Test
     func `a card pane draws the decorations when they land`() throws {
         let diff = Self.diff()
@@ -327,4 +343,88 @@ final class HostedDecoratedCard {
 func firstSubview<View: NSView>(_ type: View.Type, in view: NSView) -> View? {
     if let match = view as? View { return match }
     return view.subviews.lazy.compactMap { firstSubview(type, in: $0) }.first
+}
+
+/// An ``EmbeddedDiffTextView`` in a scroll view shorter than it, as the card list shows a long card: only the rows the
+/// list's window shows are visible, and the list's scroll moves the card, not the card's text view.
+@MainActor
+final class ListedDecoratedCard {
+    private static let width: CGFloat = 600
+    let window: NSWindow
+    private let scrollView: NSScrollView
+    private let host: NSHostingView<EmbeddedDiffTextView>
+    private let layouts: CardLayouts
+    private let mode: WrapMode
+
+    init(diff: RenderedDiff, mode: WrapMode) throws {
+        layouts = CardLayouts(rendered: diff)
+        self.mode = mode
+        host = NSHostingView(rootView: Self.pane(layouts, decorations: nil, mode: mode))
+        host.frame.size = NSSize(width: Self.width, height: host.fittingSize.height)
+        scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: Self.width, height: 300))
+        scrollView.hasVerticalScroller = true
+        scrollView.documentView = host
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 300),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = scrollView
+        scrollToTop()
+        settle()
+    }
+
+    private static func pane(_ layouts: CardLayouts, decorations: DiffDecorations?, mode: WrapMode)
+        -> EmbeddedDiffTextView
+    {
+        EmbeddedDiffTextView(layouts: layouts, side: .new, gutter: .new, width: width, wrapMode: mode)
+            .decorated(with: decorations)
+    }
+
+    func update(decorations: DiffDecorations?) {
+        host.rootView = Self.pane(layouts, decorations: decorations, mode: mode)
+        settle()
+    }
+
+    /// Shows the card's top, where the list shows a card that has just scrolled in.
+    func scrollToTop() { scroll(toTop: true) }
+
+    /// As a scroll wheel does: the list's clip view moves and the window draws, with no layout pass asked for.
+    func scrollToBottom() {
+        scroll(toTop: false)
+        window.displayIfNeeded()
+        CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0, true)
+    }
+
+    private func scroll(toTop: Bool) {
+        let clip = scrollView.contentView
+        let span = max(host.frame.height - clip.bounds.height, 0)
+        let top = host.isFlipped ? 0 : span
+        clip.scroll(to: NSPoint(x: 0, y: toTop ? top : span - top))
+        scrollView.reflectScrolledClipView(clip)
+    }
+
+    func settle() {
+        window.layoutIfNeeded()
+        window.displayIfNeeded()
+        CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0, true)
+    }
+
+    /// The colour the card's rendering attributes give the unit at `offset`, nil where they give none.
+    func renderingColor(at offset: Int) throws -> NSColor? {
+        let textView = try #require(firstSubview(NSTextView.self, in: host))
+        let layoutManager = try #require(textView.textLayoutManager)
+        let contentManager = try #require(layoutManager.textContentManager)
+        let location = try #require(contentManager.location(layoutManager.documentRange.location, offsetBy: offset))
+        var color: NSColor?
+        layoutManager.enumerateRenderingAttributes(from: layoutManager.documentRange.location, reverse: false) {
+            _,
+            attributes,
+            range in
+            if range.contains(location) { color = attributes[.foregroundColor] as? NSColor }
+            return color == nil
+        }
+        return color
+    }
 }
