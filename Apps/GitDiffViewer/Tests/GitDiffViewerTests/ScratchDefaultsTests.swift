@@ -87,15 +87,14 @@ struct ScratchDefaultsTests {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         defer { closedir(stream) }
+        // The name is read where it lies. `entry.pointee` would copy a whole `dirent`, whose name field is 1,024 bytes,
+        // but `readdir` packs each record in `d_reclen` bytes, so the copy read past the end of the buffer at its last
+        // entries (AddressSanitizer: heap-buffer-overflow).
+        guard let nameOffset = MemoryLayout<dirent>.offset(of: \dirent.d_name) else { return [] }
         var matches: [String] = []
         while let entry = readdir(stream) {
-            let capacity = MemoryLayout.size(ofValue: entry.pointee.d_name)
-            let match = withUnsafePointer(to: entry.pointee.d_name) { tuple in
-                tuple.withMemoryRebound(to: CChar.self, capacity: capacity) { entryName in
-                    strstr(entryName, name) != nil ? String(cString: entryName) : nil
-                }
-            }
-            if let match { matches.append(match) }
+            let entryName = UnsafeRawPointer(entry).advanced(by: nameOffset).assumingMemoryBound(to: CChar.self)
+            if strstr(entryName, name) != nil { matches.append(String(cString: entryName)) }
         }
         return matches
     }
