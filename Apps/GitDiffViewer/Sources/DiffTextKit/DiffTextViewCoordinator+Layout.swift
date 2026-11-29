@@ -189,8 +189,20 @@ extension DiffTextViewCoordinator {
             }
         let size = NSSize(width: width, height: height.rounded(.up))
         guard textView.minSize != size || textView.frame.size != size else { return }
+        // Scrolled to the end, the pane stays there when its text turns out taller than TextKit estimated: the rows it
+        // lays out as they come into view can be taller than their estimate, and the pane, sized from the estimate,
+        // grew below the view, which then no longer showed the last line (on macOS 26 for every scroll to the end of a
+        // long unwrapped file). A pane at its top, as a new one is, is not at its end however short it is.
+        let wasAtEnd =
+            clipView.bounds.minY > -clipView.contentInsets.top
+            && clipView.bounds.maxY >= textView.frame.height - 0.5
+        let grew = size.height > textView.frame.height
         textView.minSize = size
         textView.setFrameSize(size)
+        if wasAtEnd, grew {
+            clipView.scroll(to: NSPoint(x: clipView.bounds.minX, y: size.height - clipView.bounds.height))
+            clipView.enclosingScrollView?.reflectScrolledClipView(clipView)
+        }
     }
 
     /// The text's height, with the pane's inset and any band of a gap at the top of the file above it, and any band at
