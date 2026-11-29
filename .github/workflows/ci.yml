@@ -10,7 +10,7 @@ on:
   pull_request:
   merge_group:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "58 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -49,9 +49,10 @@ jobs:
     name: AtelierCore
     needs: changes
     if: ${{ needs.changes.outputs.core == 'true' || contains(fromJSON('["schedule", "workflow_dispatch", "merge_group"]'), github.event_name) }}
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@077676883cebb19f6febec70d980be464a3c9d18 # swift-ci 0776768
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@dd7a22d4eb7dd8037e6737b7ca2d7c9fc5f1d3a4 # swift-ci dd7a22d
     permissions:
-      contents: write # reusable publish permission; this package publishes no archives
+      contents: read
+      actions: write # a save prunes the caches it replaces
     with:
       package-path: Packages/AtelierCore
 
@@ -59,9 +60,10 @@ jobs:
     name: GitDiffViewer
     needs: changes
     if: ${{ needs.changes.outputs.gitdiffviewer == 'true' || contains(fromJSON('["schedule", "workflow_dispatch", "merge_group"]'), github.event_name) }}
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@077676883cebb19f6febec70d980be464a3c9d18 # swift-ci 0776768
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@dd7a22d4eb7dd8037e6737b7ca2d7c9fc5f1d3a4 # swift-ci dd7a22d
     permissions:
-      contents: write # reusable publish permission; this package publishes no archives
+      contents: read
+      actions: write # a save prunes the caches it replaces
     with:
       package-path: Apps/GitDiffViewer
 
@@ -69,8 +71,9 @@ jobs:
     name: KittyCode
     needs: changes
     if: ${{ needs.changes.outputs.kittycode == 'true' || contains(fromJSON('["schedule", "workflow_dispatch", "merge_group"]'), github.event_name) }}
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@077676883cebb19f6febec70d980be464a3c9d18 # swift-ci 0776768
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@dd7a22d4eb7dd8037e6737b7ca2d7c9fc5f1d3a4 # swift-ci dd7a22d
     permissions:
-      contents: write # reusable publish permission; KittyCode releases through kittycode-release.yml
+      contents: read
+      actions: write # a save prunes the caches it replaces
     with:
       package-path: Apps/KittyCode
