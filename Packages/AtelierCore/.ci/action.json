@@ -1,5 +1,10 @@
 {
   "project": { "linux": false },
+  "swift": {
+    "sanitizerSkips": {
+      "address": ["a path at the cap keeps every directory"]
+    }
+  },
   "checks": { "macos-thread": ["push", "pull-request", "merge-queue", "tag", "dispatch", "nightly"] },
   "quality": { "discipline": {} }
 }

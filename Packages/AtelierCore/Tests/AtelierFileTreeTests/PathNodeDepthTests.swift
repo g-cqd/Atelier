@@ -19,6 +19,8 @@ struct PathNodeDepthTests {
         #expect(walked.compacted == ["src", deep])
     }
 
+    /// Skipped under AddressSanitizer (`.ci/action.json`): its frames are several times larger, so 256 levels no longer
+    /// fit the 512 KiB stack this test gives them, which is the point of the test in every other build.
     @Test
     func `a path at the cap keeps every directory`() {
         let path = (0 ..< PathNode.maximumDepth).map { "d\($0)" }.joined(separator: "/")
