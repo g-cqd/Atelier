@@ -36,6 +36,8 @@ public enum HighlightMerger: Sendable {
         for (idx, token) in sorted.enumerated() {
             let start = max(token.byteRange.lowerBound, 0)
             let end = min(token.byteRange.upperBound, sourceByteCount)
+            // A query run over part of a file captures children past that part: a token may hold none of these bytes.
+            guard start < end else { continue }
             for i in start ..< end {
                 byteTokenIdx[i] = idx
             }
