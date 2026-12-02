@@ -25,10 +25,10 @@ let package = Package(
     dependencies: [
         .package(path: "../../Packages/AtelierCore"),
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "1bd9267f1c39dc1cb8b40dd0dd5360d02c4c331b"),
-        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "4ea4da0aa72151d2cfe05035a28cad58aefdb62b"),
+        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "fb0511930fd25865bbe86ee7b5c2074fc35b1074"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "187719d3903755a410f5894e251851fb2eb52aaf"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "1734088e6a3e6c8ae3ad820ecb8b8d607936466d"),
         // The CoreText renderer and its canvas, extracted from AtelierCore and hardened (AemiTextUI docs/design).
         .package(url: "https://github.com/g-cqd/AemiTextUI.git", revision: "aebc2c6341367ee06f6fdc4a91fe81d41a12deee")
     ],

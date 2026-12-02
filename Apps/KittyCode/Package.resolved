@@ -1,5 +1,5 @@
 {
-  "originHash" : "cd5cd1dd81299c258c4a879713080ebd7efea490d66fbf459ad76e3136345cf4",
+  "originHash" : "ee7c8f0b21196bc7622ba15e47fdfdb9da55be1d14478731f264164e1988bbf0",
   "pins" : [
     {
       "identity" : "aemi",
@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHMMML.git",
       "state" : {
-        "revision" : "8190b977b332bc199dfead2d575158a650142e71"
+        "revision" : "64a8f2bcea06b4edf9c96bed8d5b35431c06c001"
       }
     },
     {
@@ -22,7 +22,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "187719d3903755a410f5894e251851fb2eb52aaf"
+        "revision" : "1734088e6a3e6c8ae3ad820ecb8b8d607936466d"
       }
     },
     {
@@ -30,7 +30,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiLegacy.git",
       "state" : {
-        "revision" : "4ea4da0aa72151d2cfe05035a28cad58aefdb62b"
+        "revision" : "fb0511930fd25865bbe86ee7b5c2074fc35b1074"
       }
     },
     {
@@ -38,7 +38,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMarkdown.git",
       "state" : {
-        "revision" : "3e6439165effa1488845c338033f31fed9679a7c"
+        "revision" : "878255583308925981c82a0b5207823c79d9dcb5"
       }
     },
     {
@@ -46,7 +46,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMermaid.git",
       "state" : {
-        "revision" : "c992c44d23b94f899254b0c50a1b545948cbc805"
+        "revision" : "b09d554fb61b5a6d93baff648065b76c412125b6"
       }
     },
     {
@@ -70,7 +70,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Obfuscation.git",
       "state" : {
-        "revision" : "753af44cd26fa07dfc83f2dfa781fb0ad2fd07f7"
+        "revision" : "54edf49d7d1ebd52036e8c808cde49934576ca3b"
       }
     },
     {
@@ -150,7 +150,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/TerminalKit.git",
       "state" : {
-        "revision" : "f13e31704eb474c10c8608e7825e890f2f0fd636"
+        "revision" : "c7be614883328f2027ebd3cc69ce10919b26ea02"
       }
     }
   ],
