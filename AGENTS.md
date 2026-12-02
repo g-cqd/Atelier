@@ -5,9 +5,10 @@
 | Tier | Packages / targets | Runtime | Tests |
 |---|---|---|---|
 | Core (kernel) | every library in `Packages/AtelierCore` | `AemiRuntime` (`BlockingOffloadPool`, `LiveClock`, `mapConcurrently`); an injected `any Clock<Duration>`; **no unstructured tasks and no `TaskProvider`**: a core service exposes `async` functions, task groups and `AsyncStream`s the caller drives | `AemiTestKit` |
-| App models | `Apps/GitDiffViewer` (`DiffComparison`, `DiffTextKit`, `DiffRendering`, app), `Apps/KittyCode` (`KittyWorkspace`, `KittyEditor`, `KittyApp`, `KittyWidgets`) | `AemiCore` (`TaskProvider`, `DefaultTaskProvider`) plus an injected clock | `AemiTesting` (`TaskProviderSpy`, `TestClock`, `AsyncProbe`, `CountProbe`) |
+| App models | `Apps/GitDiffViewer` (`DiffComparison`, `DiffTextKit`, `DiffRendering`, app), `Apps/KittyCode` (`KittyWorkspace`, `KittyEditor`, `KittyApp`, `KittyWidgets`) | `AemiCore` (`TaskProvider`, `DefaultTaskProvider`, from the AemiLegacy package) plus an injected clock | `AemiTesting` (`TaskProviderSpy`, `TestClock`, `AsyncProbe`, `CountProbe`, from AemiLegacy) |
 | Terminal kernel | `TerminalKitIO`, `TerminalKitCodecs`, `TerminalKitInput`, `TerminalKitRender`, `TerminalKitStyle`, `TerminalKitText` in the pinned TerminalKit dependency | none, or `AemiRuntime` | owning suites in TerminalKit; app integration suites here |
 
+`AemiCore` and `AemiTesting` come from [AemiLegacy](https://github.com/g-cqd/AemiLegacy), the others from aemi.
 `AemiCore` and `AemiRuntime` both define `TaskProvider` and `TaskRole`; `AemiTesting` and `AemiTestKit` both
 define `TestClock`, `TaskProviderSpy` and `AsyncProbe`. Never import both families unqualified in one file. An
 app-tier file that needs a runtime helper imports it scoped: `import func AemiRuntime.mapConcurrently`.

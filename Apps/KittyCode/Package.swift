@@ -31,19 +31,20 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Packages/AtelierCore"),
-        .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "ac1e90640d8220374ed0590c4227e521c6421729"),
+        .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "f13e31704eb474c10c8608e7825e890f2f0fd636"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
-        .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "32f1d61e0ee2fe19af99c1c1a040f1fbdae91d4a"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "1bd9267f1c39dc1cb8b40dd0dd5360d02c4c331b"),
+        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "4ea4da0aa72151d2cfe05035a28cad58aefdb62b"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "fdcf306b1ffbbd29161df787ae2ea97e56718d2c")
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "187719d3903755a410f5894e251851fb2eb52aaf")
     ],
     targets: [
         // Layer 2d — File system browsing
         .target(
             name: "KittyFileTree",
             dependencies: [
-                .product(name: "AemiCore", package: "aemi"),
+                .product(name: "AemiCore", package: "AemiLegacy"),
                 .product(name: "AtelierFileTree", package: "AtelierCore")
             ],
             swiftSettings: strict
@@ -90,7 +91,7 @@ let package = Package(
                 .product(name: "AtelierLexers", package: "AtelierCore"),
                 .product(name: "AtelierTheme", package: "AtelierCore"),
                 .product(name: "AtelierGrammarCorpus", package: "AtelierCore"),
-                .product(name: "AemiCore", package: "aemi")
+                .product(name: "AemiCore", package: "AemiLegacy")
             ],
             swiftSettings: strict
         ),
@@ -110,7 +111,7 @@ let package = Package(
             name: "KittyWorkspace",
             dependencies: [
                 .product(name: "TerminalKitText", package: "TerminalKit"), "KittySyntax", "KittyFileTree", "KittyGit",
-                .product(name: "AemiCore", package: "aemi"), .product(name: "AemiIO", package: "aemi")
+                .product(name: "AemiCore", package: "AemiLegacy"), .product(name: "AemiIO", package: "aemi")
             ],
             swiftSettings: strict
         ),
@@ -120,7 +121,7 @@ let package = Package(
             name: "KittyApp",
             dependencies: [
                 "KittyWidgets", .product(name: "TerminalKitInput", package: "TerminalKit"),
-                .product(name: "AemiCore", package: "aemi")
+                .product(name: "AemiCore", package: "AemiLegacy")
             ],
             swiftSettings: strict
         ),
@@ -138,7 +139,7 @@ let package = Package(
                 .product(name: "TerminalKitStyle", package: "TerminalKit"),
                 .product(name: "TerminalKitIO", package: "TerminalKit"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
-                .product(name: "AemiCore", package: "aemi"),
+                .product(name: "AemiCore", package: "AemiLegacy"),
                 .product(name: "AemiKernel", package: "aemi"),
                 .product(name: "AemiRuntime", package: "aemi"),
                 .product(name: "AemiJSON", package: "AemiJSON")
@@ -155,7 +156,7 @@ let package = Package(
                 .product(name: "TerminalKitCodecs", package: "TerminalKit"),
                 "KittyFileTree", "KittyGit", .product(name: "TerminalKitRender", package: "TerminalKit"),
                 "KittyWorkspace",
-                .product(name: "AemiCore", package: "aemi"),
+                .product(name: "AemiCore", package: "AemiLegacy"),
                 .product(name: "AemiRuntime", package: "aemi"),
                 .product(name: "AtelierProcess", package: "AtelierCore")
             ],
@@ -193,7 +194,7 @@ let package = Package(
         .testTarget(
             name: "KittyAppTests",
             dependencies: [
-                "KittyApp", .product(name: "AemiTesting", package: "aemi"),
+                "KittyApp", .product(name: "AemiTesting", package: "AemiLegacy"),
                 .product(name: "TerminalKitCodecs", package: "TerminalKit"),
                 .product(name: "TerminalKitIO", package: "TerminalKit"),
                 .product(name: "TerminalKitInput", package: "TerminalKit"),
@@ -207,7 +208,7 @@ let package = Package(
                 .product(name: "AemiIO", package: "aemi"),
                 "KittyEditor", "KittyFileTree", "KittyWorkspace",
                 .product(name: "TerminalKitText", package: "TerminalKit"),
-                .product(name: "AemiTesting", package: "aemi"),
+                .product(name: "AemiTesting", package: "AemiLegacy"),
                 .product(name: "AemiTestKit", package: "aemi")
             ],
             swiftSettings: strict
@@ -224,7 +225,7 @@ let package = Package(
                 .product(name: "TerminalKitText", package: "TerminalKit"),
                 .product(name: "AtelierFileTree", package: "AtelierCore"),
                 .product(name: "AemiIO", package: "aemi"),
-                .product(name: "AemiTesting", package: "aemi")
+                .product(name: "AemiTesting", package: "AemiLegacy")
             ],
             swiftSettings: strict
         ),

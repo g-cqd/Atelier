@@ -39,7 +39,8 @@ features on.
 
 | Package | Used for |
 |---|---|
-| [aemi](https://github.com/Aemi-Studio/aemi) (`main`) | `AemiCore` task provider behind every spawned task; `AemiRuntime` blocking pool for git and clock seam for timings; `AemiIO` memory-mapped blob hashing; `AemiTesting` test clock, probes and task-provider spy |
+| [aemi](https://github.com/g-cqd/Aemi) (pinned revision) | `AemiRuntime` blocking pool for git and clock seam for timings; `AemiIO` memory-mapped blob hashing |
+| [AemiLegacy](https://github.com/g-cqd/AemiLegacy) (pinned revision) | `AemiCore` task provider behind every spawned task; `AemiTesting` test clock, probes and task-provider spy |
 | [swift-syntax](https://github.com/swiftlang/swift-syntax) (604) | The syntax tier of the intraline emphasis for Swift |
 
 Formatting and the size and complexity gates follow aemi's canonical `.swift-format` and `.swiftlint.yml`

@@ -24,10 +24,11 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Packages/AtelierCore"),
-        .package(url: "https://github.com/Aemi-Studio/aemi.git", revision: "32f1d61e0ee2fe19af99c1c1a040f1fbdae91d4a"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "1bd9267f1c39dc1cb8b40dd0dd5360d02c4c331b"),
+        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "4ea4da0aa72151d2cfe05035a28cad58aefdb62b"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "fdcf306b1ffbbd29161df787ae2ea97e56718d2c"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "187719d3903755a410f5894e251851fb2eb52aaf"),
         // The CoreText renderer and its canvas, extracted from AtelierCore and hardened (AemiTextUI docs/design).
         .package(url: "https://github.com/g-cqd/AemiTextUI.git", revision: "aebc2c6341367ee06f6fdc4a91fe81d41a12deee")
     ],
@@ -71,7 +72,7 @@ let package = Package(
                 .product(name: "AtelierSyntaxModel", package: "AtelierCore"),
                 .product(name: "AemiTextRendering", package: "AemiTextUI"),
                 .product(name: "AemiTextCanvas", package: "AemiTextUI"),
-                .product(name: "AemiCore", package: "aemi")
+                .product(name: "AemiCore", package: "AemiLegacy")
             ],
             swiftSettings: strict
         ),
@@ -87,7 +88,7 @@ let package = Package(
                 .product(name: "AtelierDiagnostics", package: "AtelierCore"),
                 .product(name: "AtelierLSP", package: "AtelierCore"),
                 .product(name: "AtelierDocIndex", package: "AtelierCore"),
-                .product(name: "AemiCore", package: "aemi"), .product(name: "AemiRuntime", package: "aemi"),
+                .product(name: "AemiCore", package: "AemiLegacy"), .product(name: "AemiRuntime", package: "aemi"),
                 .product(name: "AemiJSON", package: "AemiJSON")
             ],
             swiftSettings: strict
@@ -114,7 +115,7 @@ let package = Package(
                 .product(name: "AtelierSwiftSyntax", package: "AtelierCore"),
                 .product(name: "AtelierTestSupport", package: "AtelierCore"),
                 .product(name: "AtelierTheme", package: "AtelierCore"),
-                .product(name: "AemiCore", package: "aemi"), .product(name: "AemiTesting", package: "aemi"),
+                .product(name: "AemiCore", package: "AemiLegacy"), .product(name: "AemiTesting", package: "AemiLegacy"),
                 .product(name: "AemiTestKit", package: "aemi")
             ],
             swiftSettings: strict
