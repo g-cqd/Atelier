@@ -133,6 +133,12 @@ package final class TextKit2Pane: DiffTextPane {
             name: NSView.boundsDidChangeNotification,
             object: scrollView.contentView
         )
+        NotificationCenter.default.addObserver(
+            coordinator,
+            selector: #selector(DiffTextViewCoordinator.scrollerStyleDidChange(_:)),
+            name: NSScroller.preferredScrollerStyleDidChangeNotification,
+            object: nil
+        )
         textView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(
             coordinator,

@@ -16,6 +16,8 @@ extension DiffTextViewCoordinator {
         else { return false }
         self.wrapsLines = wrapsLines
         wrapColumn = column
+        // A pane hides its scroll bars while its text fits, unless ``configureWrapping`` keeps the vertical one shown.
+        scrollView.autohidesScrollers = true
         Self.configureWrapping(wrapsLines, column: column, font: font, textView: textView, scrollView: scrollView)
         updateOverscroll(in: scrollView.contentView)
         return true
@@ -23,6 +25,30 @@ extension DiffTextViewCoordinator {
 
     /// Wrapped panes track the viewport width, or wrap at a fixed column and scroll sideways when the viewport is
     /// narrower; unwrapped panes track a text view that ``updateOverscroll(in:)`` sizes to the longest line.
+    /// Whether a pane keeps its vertical scroll bar shown rather than hide it while its text fits: when its lines wrap to
+    /// the viewport and its scroll bars take room (shown always, or no trackpad). Hiding it widens the viewport, which
+    /// wraps fewer lines, which can shorten the text below the pane's height and hide the bar again: in a split view,
+    /// whose two sides align their rows after every resize, that went on without end.
+    static func keepsVerticalScroller(
+        tracksViewport: Bool,
+        in scrollView: NSScrollView,
+        style: NSScroller.Style? = nil
+    ) -> Bool {
+        tracksViewport && scrollView.hasVerticalScroller && (style ?? scrollView.scrollerStyle) == .legacy
+    }
+
+    /// Keeps or hides the vertical scroll bar again when the system's scroll bar setting changes while the pane shows:
+    /// the scroll view takes the new style from the same notification, maybe after this, so the style is the system's.
+    @objc package func scrollerStyleDidChange(_ notification: Notification) {
+        guard let scrollView = textView?.enclosingScrollView else { return }
+        let keeps = Self.keepsVerticalScroller(
+            tracksViewport: wrapsLines && wrapColumn <= 0,
+            in: scrollView,
+            style: NSScroller.preferredScrollerStyle
+        )
+        scrollView.autohidesScrollers = !keeps
+    }
+
     package static func configureWrapping(
         _ wraps: Bool,
         column: Int,
@@ -57,6 +83,9 @@ extension DiffTextViewCoordinator {
             }
         container.size = NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)
         scrollView.hasHorizontalScroller = !tracksViewport
+        if keepsVerticalScroller(tracksViewport: tracksViewport, in: scrollView) {
+            scrollView.autohidesScrollers = false
+        }
         if tracksViewport {
             textView.setFrameSize(NSSize(width: scrollView.contentView.bounds.width, height: textView.frame.height))
         }
