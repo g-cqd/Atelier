@@ -46,6 +46,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "6e05694a6ed791e40a24f2e63396cebb590adaf2"),
         .package(url: "https://github.com/g-cqd/Aemi.git", revision: "d425abde4b44c571231c2b6552eda999e3d0ee93"),
+        .package(url: "https://github.com/g-cqd/AemiRegex.git", revision: "630a18770e4d52eb2d295fac3d55f239a1a4b66f"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         // Pinned to the tip of AemiJSON's main (`JSON.withRawJSONBytes`, JSON5 escapes), which pins the same aemi
@@ -172,7 +173,8 @@ let package = Package(
             name: "AtelierSearch",
             dependencies: [
                 .product(name: "AemiKernels", package: "aemi"), .product(name: "AemiKernel", package: "aemi"),
-                .product(name: "AemiIO", package: "aemi"), .product(name: "AemiRuntime", package: "aemi")
+                .product(name: "AemiIO", package: "aemi"), .product(name: "AemiRuntime", package: "aemi"),
+                .product(name: "AemiRegex", package: "AemiRegex")
             ],
             swiftSettings: strict
         ),
@@ -186,7 +188,11 @@ let package = Package(
         // The GLR parser over compiled tables.
         .target(name: "AtelierParser", dependencies: ["AtelierGrammar"], swiftSettings: strict),
         // tree-sitter .scm query parsing and matching over syntax trees.
-        .target(name: "AtelierQuery", dependencies: ["AtelierParser"], swiftSettings: strict),
+        .target(
+            name: "AtelierQuery",
+            dependencies: ["AtelierParser", .product(name: "AemiRegex", package: "AemiRegex")],
+            swiftSettings: strict
+        ),
         // External scanners ported from each grammar's tree-sitter scanner.c, one file per language.
         .target(name: "AtelierScanners", dependencies: ["AtelierParser"], swiftSettings: strict),
         // The bundled tree-sitter grammars and `languages.json`, the loading of their artifacts (the grammar

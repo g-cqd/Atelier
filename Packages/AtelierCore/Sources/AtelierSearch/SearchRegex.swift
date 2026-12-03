@@ -1,12 +1,43 @@
-import Foundation
+internal import AemiRegex
 
-/// An immutable ICU expression for bounded search; replacement templates are expanded from its matches in the line
-/// that was searched.
+/// An immutable linear-time `AemiRegex` expression for bounded search (immune to ReDoS backtracking);
+/// falls back to `BacktrackingPattern` only for patterns requiring lookarounds or backreferences.
 public struct SearchRegex: Sendable {
-    let expression: NSRegularExpression
+    enum Engine: Sendable {
+        case linear(Pattern)
+        case backtracking(BacktrackingPattern)
+        /// Pure Unicode UAX #29 extended grapheme cluster match (`\X`).
+        case grapheme
+    }
+
+    let engine: Engine
 
     init(pattern: String, caseSensitive: Bool) throws {
-        let options: NSRegularExpression.Options = caseSensitive ? [] : .caseInsensitive
-        expression = try NSRegularExpression(pattern: pattern, options: options)
+        if pattern == "\\X" {
+            self.engine = .grapheme
+            return
+        }
+        let source = caseSensitive ? pattern : "(?i)\(pattern)"
+        do {
+            self.engine = .linear(try Pattern(source))
+        } catch {
+            self.engine = .backtracking(try BacktrackingPattern(source, dialect: .pcre2))
+        }
+    }
+
+    /// Escapes regex metacharacters so literal text matches verbatim.
+    static func escapeLiteral(_ text: String) -> String {
+        var out = ""
+        out.reserveCapacity(text.count)
+        for ch in text {
+            switch ch {
+                case "\\", ".", "+", "*", "?", "^", "$", "(", ")", "[", "]", "{", "}", "|":
+                    out.append("\\")
+                    out.append(ch)
+                default:
+                    out.append(ch)
+            }
+        }
+        return out
     }
 }

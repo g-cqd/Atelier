@@ -1,3 +1,4 @@
+internal import AemiRegex
 import AtelierParser
 import Foundation
 import Synchronization
@@ -90,8 +91,7 @@ public enum Predicates: Sendable {
 
     private static func matchRegex(text: String, pattern: String) -> Bool {
         guard let regex = regexCache.regex(for: pattern) else { return false }
-        let range = NSRange(text.startIndex..., in: text)
-        return regex.firstMatch(in: text, range: range) != nil
+        return regex.isMatch(in: text)
     }
 
     /// Whether the captured node has `property`, for `#is?` and `#is-not?`.
@@ -126,6 +126,28 @@ public enum Predicates: Sendable {
 
 // MARK: - Thread-safe regex cache
 
+private enum CompiledPredicateRegex: Sendable {
+    case linear(Pattern)
+    case backtracking(BacktrackingPattern)
+
+    init?(_ pattern: String) {
+        if let p = try? Pattern(pattern) {
+            self = .linear(p)
+        } else if let bt = try? BacktrackingPattern(pattern, dialect: .pcre2) {
+            self = .backtracking(bt)
+        } else {
+            return nil
+        }
+    }
+
+    func isMatch(in text: String) -> Bool {
+        switch self {
+            case .linear(let p): p.firstMatch(in: text) != nil
+            case .backtracking(let bt): (try? bt.firstMatch(in: text)) != nil
+        }
+    }
+}
+
 private final class RegexCache: Sendable {
     /// LRU upper bound — protects against a malformed query file that hands
     /// us a stream of unique patterns and would otherwise grow the cache
@@ -134,20 +156,17 @@ private final class RegexCache: Sendable {
     private static let maxEntries = 64
 
     private struct CacheState {
-        // `NSRegularExpression` is documented thread-safe, so the dictionary
-        // value type is naturally Sendable — no `@unchecked` escape hatch
-        // needed. The lock guards the dictionary mutation itself.
-        var regexes: [String: NSRegularExpression] = [:]
+        var regexes: [String: CompiledPredicateRegex] = [:]
         /// FIFO of pattern strings in insertion order; oldest is at index 0.
         var insertionOrder: [String] = []
     }
 
     private let storage = Mutex(CacheState())
 
-    func regex(for pattern: String) -> NSRegularExpression? {
+    func regex(for pattern: String) -> CompiledPredicateRegex? {
         storage.withLock { cache in
             if let existing = cache.regexes[pattern] { return existing }
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+            guard let regex = CompiledPredicateRegex(pattern) else { return nil }
             if cache.regexes.count >= Self.maxEntries, !cache.insertionOrder.isEmpty {
                 let oldest = cache.insertionOrder.removeFirst()
                 cache.regexes.removeValue(forKey: oldest)

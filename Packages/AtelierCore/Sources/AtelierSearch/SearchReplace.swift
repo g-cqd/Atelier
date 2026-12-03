@@ -1,4 +1,5 @@
 import AemiKernel
+import AemiRegex
 import Foundation
 
 /// The text that replaces `match` in `line`: `replacement` itself for a literal pattern, and for a regular expression
@@ -101,10 +102,8 @@ private func replacements(
     // Columns are counted as `findMatches` counts them: in characters, skipping a match that splits one.
     var cursor = line.startIndex
     var cursorColumn = 0
-    RegexMatcher.enumerate(regex.expression, in: line, deadline: deadline) { found in
-        guard let range = Range(found.range, in: line),
-            range.lowerBound.samePosition(in: line) != nil,
-            range.upperBound.samePosition(in: line) != nil,
+    RegexMatcher.enumerate(regex, in: line, deadline: deadline) { byteRange, found in
+        guard let range = RegexMatcher.stringRange(byteRange, in: line),
             range.lowerBound >= cursor
         else { return true }
         let colStart = cursorColumn + line.distance(from: cursor, to: range.lowerBound)
@@ -114,7 +113,7 @@ private func replacements(
         while next < wanted.count, wanted[next].colStart < colStart { next += 1 }
         while next < wanted.count, wanted[next].colStart == colStart {
             if wanted[next].colEnd == colEnd {
-                texts[next] = expandReplacementTemplate(template, using: found, in: line)
+                texts[next] = expandReplacementTemplate(template, fullRange: byteRange, using: found, in: line)
             }
             next += 1
         }
@@ -123,10 +122,11 @@ private func replacements(
     return texts
 }
 
-private func captureGroup(at index: Int, in match: NSTextCheckingResult, text: String) -> String? {
-    guard index < match.numberOfRanges, let range = Range(match.range(at: index), in: text) else {
-        return nil
-    }
+private func captureGroup(at index: Int, fullRange: Range<Int>, in match: Match?, text: String) -> String? {
+    let byteRange: Range<Int>? = index == 0 ? fullRange : match?[group: index]
+    guard let byteRange,
+        let range = RegexMatcher.stringRange(byteRange, in: text)
+    else { return nil }
     return String(text[range])
 }
 
@@ -139,10 +139,11 @@ private func captureGroup(at index: Int, in match: NSTextCheckingResult, text: S
 /// - A trailing `$` or `$` followed by a non-digit, non-`$` character is emitted literally.
 private func expandReplacementTemplate(
     _ template: String,
-    using match: NSTextCheckingResult,
+    fullRange: Range<Int>,
+    using match: Match?,
     in text: String
 ) -> String {
-    let groupCount = match.numberOfRanges
+    let groupCount = match?.groups.count ?? 1
     var result = ""
     result.reserveCapacity(template.count)
 
@@ -191,7 +192,7 @@ private func expandReplacementTemplate(
         while consumed > 0 {
             let candidate = String(digits.prefix(consumed))
             if let groupIndex = Int(candidate), groupIndex < groupCount {
-                resolved = captureGroup(at: groupIndex, in: match, text: text) ?? ""
+                resolved = captureGroup(at: groupIndex, fullRange: fullRange, in: match, text: text) ?? ""
                 break
             }
             consumed -= 1

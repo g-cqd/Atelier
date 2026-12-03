@@ -69,7 +69,7 @@ private final class SearchPatternCache: Sendable {
     private static func compile(_ query: SearchQuery) -> SearchPattern? {
         guard query.isRegex else {
             if query.wholeWord {
-                let escaped = NSRegularExpression.escapedPattern(for: query.text)
+                let escaped = SearchRegex.escapeLiteral(query.text)
                 guard
                     let regex = try? SearchRegex(
                         pattern: "\\b\(escaped)\\b",

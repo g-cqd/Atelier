@@ -1,3 +1,4 @@
+import AemiRegex
 import Foundation
 
 /// Matches collected by one scan and whether it examined the entire input.
@@ -88,10 +89,8 @@ func scanMatches(
                 }
                 var cursor = line.startIndex
                 var cursorColumn = 0
-                let finishedLine = RegexMatcher.enumerate(regex.expression, in: line, deadline: deadline) { match in
-                    guard let range = Range(match.range, in: line),
-                        range.lowerBound.samePosition(in: line) != nil,
-                        range.upperBound.samePosition(in: line) != nil,
+                let finishedLine = RegexMatcher.enumerate(regex, in: line, deadline: deadline) { byteRange, _ in
+                    guard let range = RegexMatcher.stringRange(byteRange, in: line),
                         range.lowerBound >= cursor
                     else { return true }
                     let colStart = cursorColumn + line.distance(from: cursor, to: range.lowerBound)
