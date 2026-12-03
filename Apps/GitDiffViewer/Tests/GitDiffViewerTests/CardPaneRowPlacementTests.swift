@@ -159,7 +159,7 @@ struct CardPaneRowPlacementTests {
 
         let text = try #require(grown.unified)
         let last = text.rows.count - 1
-        let lastTop = try #require(sut.shownRows()[last])
+        let lastTop = try #require(sut.shownRows(awaiting: last)[last])
         #expect(abs(lastTop - (MeasuredRows(text).top(ofRow: last) + sut.inset)) < 0.5)
         #expect(lastTop + text.lineHeight <= sut.cardHeight)
     }
@@ -272,6 +272,17 @@ private final class CardInList {
         list.contentView.scroll(to: NSPoint(x: 0, y: document.frame.height - list.contentView.bounds.height))
         list.reflectScrolledClipView(list.contentView)
         settle()
+    }
+
+    /// ``shownRows()`` once `row` is among them, settling a turn at a time for at most two seconds: a loaded runner
+    /// without a display can lay a grown card's viewport out later than ``settle()``'s few turns.
+    func shownRows(awaiting row: Int) -> [Int: CGFloat] {
+        for _ in 0 ..< 10 {
+            let rows = shownRows()
+            if rows[row] != nil { return rows }
+            settle()
+        }
+        return shownRows()
     }
 
     /// The rows TextKit has laid out in what shows of the card, each with its top in the card, read without laying
