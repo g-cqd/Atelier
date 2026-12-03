@@ -159,7 +159,10 @@ struct CardPaneRowPlacementTests {
 
         let text = try #require(grown.unified)
         let last = text.rows.count - 1
-        let lastTop = try #require(sut.shownRows(awaiting: last)[last])
+        let lastTop = try #require(
+            sut.shownRows(awaiting: last)[last],
+            "card \(sut.cardHeight), measured \(MeasuredRows(text).top(ofRow: last)), rows \(sut.shownRows().keys.sorted().suffix(3))"
+        )
         #expect(abs(lastTop - (MeasuredRows(text).top(ofRow: last) + sut.inset)) < 0.5)
         #expect(lastTop + text.lineHeight <= sut.cardHeight)
     }
@@ -260,6 +263,13 @@ private final class CardInList {
     func show(_ rendered: RenderedDiff) {
         body.rootView = Self.pane(rendered, wrapMode: wrapMode)
         place()
+        // Where nothing draws (a runner without a display) SwiftUI applies the new root view a turn later, and the first
+        // measure is the old card's: measured again until the height holds.
+        for _ in 0 ..< 10 {
+            let measured = document.frame.height
+            place()
+            if document.frame.height == measured { break }
+        }
     }
 
     func scroll(toCardY y: CGFloat) {
