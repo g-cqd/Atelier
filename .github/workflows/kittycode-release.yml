@@ -33,7 +33,7 @@ jobs:
       # into this workflow. Update the SHAs deliberately when bumping
       # versions; the trailing comment carries the intended tag for
       # readability. Audit A.5/F2.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       # The package declares tools 6.4, which no hosted macOS image ships: setup-swift, pinned as in the rest of the
       # family, installs it through swiftly.
@@ -135,7 +135,7 @@ jobs:
         # this exact workflow run (commit SHA, runner identity, build
         # inputs). Verifiable post-download via `gh attestation verify`
         # — closes the supply-chain gap flagged in audit F2.
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a  # v2.4.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v2.4.0
         with:
           subject-path: ${{ steps.package.outputs.zip }}
 
