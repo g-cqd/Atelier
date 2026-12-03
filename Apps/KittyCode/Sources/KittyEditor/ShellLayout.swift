@@ -1,7 +1,5 @@
 public import KittyWidgets
 import KittyWorkspace
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length
 import TerminalKitCodecs
 public import TerminalKitRender
 
@@ -118,32 +116,8 @@ public func renderShellLayout(
     // mode, the sidebar must always paint so the cursor position is in sync.
     let mustRenderSidebar = state.activeSidebarPanel == .search && state.mode == .searchPanel
 
-    // Tab ribbon
     if renderChrome, layout.showTabRibbon, let tabRect = shellRects.tabRibbon {
-        let tabs = state.tabRibbonTabs()
-        let theme = state.config.theme
-        var tabStyle = TabRibbon.TabRibbonStyle()
-        if let s = theme.resolvedStyle(theme.tabActiveForeground, bold: true) {
-            tabStyle.activeStyle = s
-        }
-        if let s = theme.resolvedStyle(theme.tabInactiveForeground) {
-            tabStyle.inactiveStyle = s
-        }
-        if let s = theme.resolvedStyle(theme.tabDirtyIndicator) {
-            tabStyle.dirtyStyle = s
-        }
-        let ribbon = TabRibbon(
-            tabs: tabs,
-            activeIndex: state.bufferManager.activeIndex,
-            scrollOffset: state.tabScrollOffset,
-            style: tabStyle
-        )
-        let tabBg = Cell(character: " ", style: tabStyle.inactiveStyle)
-        pipeline.buffer.fill(row: tabRect.y, col: tabRect.x, width: cols, height: 1, cell: tabBg)
-        ribbon.render(
-            to: &pipeline.buffer,
-            in: Rect(x: layout.editorStart, y: tabRect.y, width: layout.editorWidth, height: 1)
-        )
+        renderTabRibbon(pipeline: pipeline, state: state, rect: tabRect, layout: layout)
     }
 
     // Activity bar
@@ -159,29 +133,7 @@ public func renderShellLayout(
     // Sidebar panel
     var sidebarCursorPos: (row: Int, col: Int)?
     if renderChrome || mustRenderSidebar, let sidebarRect = shellRects.sidebar {
-        switch state.activeSidebarPanel {
-            case .explorer:
-                renderTreePanel(
-                    pipeline: pipeline,
-                    state: state,
-                    treeRect: sidebarRect,
-                    colorScheme: colorScheme
-                )
-            case .openDocuments:
-                renderOpenFilesPanel(
-                    pipeline: pipeline,
-                    state: state,
-                    rect: sidebarRect,
-                    colorScheme: colorScheme
-                )
-            case .search:
-                sidebarCursorPos = renderSearchPanel(
-                    pipeline: pipeline,
-                    state: state,
-                    rect: sidebarRect,
-                    colorScheme: colorScheme
-                )
-        }
+        sidebarCursorPos = renderSidebarPanel(pipeline: pipeline, state: state, rect: sidebarRect)
     }
 
     // Separator (decorative, only repainted with chrome)
@@ -200,25 +152,17 @@ public func renderShellLayout(
     let terminalCursorPos = renderEditorPanel(
         pipeline: pipeline,
         state: state,
-        editorStart: shellRects.editor.x,
-        editorWidth: shellRects.editor.width,
-        contentStartRow: shellRects.editor.y,
-        contentRows: shellRects.editor.height,
+        rect: shellRects.editor,
         colorScheme: colorScheme
     )
 
     // Status bar (chrome). Content-only edits leave it untouched.
     if renderChrome {
-        let statusSegments =
+        let (left, right) =
             state.config.statusBar.show
-            ? state.statusBarSegments(columns: cols, rows: rows)
-            : ("", state.contextHintText ?? "")
-        StatusBar(
-            left: statusSegments.0,
-            right: statusSegments.1,
-            style: colorScheme.statusBar
-        )
-        .render(to: &pipeline.buffer, in: shellRects.statusBar)
+            ? state.statusBarSegments(columns: cols, rows: rows) : ("", state.contextHintText ?? "")
+        StatusBar(left: left, right: right, style: colorScheme.statusBar)
+            .render(to: &pipeline.buffer, in: shellRects.statusBar)
     }
 
     let overlayCursorPos = renderOverlay(
@@ -229,19 +173,10 @@ public func renderShellLayout(
         colorScheme: colorScheme
     )
 
-    if let pos = overlayCursorPos {
-        pipeline.cursorRow = pos.row
-        pipeline.cursorCol = pos.col
-    } else if state.mode == .searchPanel, let pos = sidebarCursorPos {
-        pipeline.cursorRow = pos.row
-        pipeline.cursorCol = pos.col
-    } else if let pos = terminalCursorPos {
-        pipeline.cursorRow = pos.row
-        pipeline.cursorCol = pos.col
-    } else {
-        pipeline.cursorRow = nil
-        pipeline.cursorCol = nil
-    }
+    // The overlay's cursor, else the search panel's while it has the input, else the editor's.
+    let cursor = overlayCursorPos ?? (state.mode == .searchPanel ? sidebarCursorPos : nil) ?? terminalCursorPos
+    pipeline.cursorRow = cursor?.row
+    pipeline.cursorCol = cursor?.col
 }
 
 /// The one-pixel lines drawn under the cells when pixel chrome is on: the pane separator along the editor's
@@ -286,4 +221,42 @@ func pixelChromeLines(rects: ShellLayoutRects, sidebarShown: Bool, colorScheme: 
         )
     }
     return lines
+}
+
+/// The tab ribbon across `rect`'s row, its tabs over the editor's columns, in the theme's tab colours.
+@MainActor
+private func renderTabRibbon(pipeline: RenderPipeline, state: EditorState, rect tabRect: Rect, layout: LayoutMetrics) {
+    let theme = state.config.theme
+    var tabStyle = TabRibbon.TabRibbonStyle()
+    if let style = theme.resolvedStyle(theme.tabActiveForeground, bold: true) { tabStyle.activeStyle = style }
+    if let style = theme.resolvedStyle(theme.tabInactiveForeground) { tabStyle.inactiveStyle = style }
+    if let style = theme.resolvedStyle(theme.tabDirtyIndicator) { tabStyle.dirtyStyle = style }
+    let ribbon = TabRibbon(
+        tabs: state.tabRibbonTabs(),
+        activeIndex: state.bufferManager.activeIndex,
+        scrollOffset: state.tabScrollOffset,
+        style: tabStyle
+    )
+    let tabBg = Cell(character: " ", style: tabStyle.inactiveStyle)
+    pipeline.buffer.fill(row: tabRect.y, col: tabRect.x, width: pipeline.columns, height: 1, cell: tabBg)
+    ribbon.render(
+        to: &pipeline.buffer,
+        in: Rect(x: layout.editorStart, y: tabRect.y, width: layout.editorWidth, height: 1)
+    )
+}
+
+/// The sidebar's active panel in `rect`; the search panel's input cursor, when that panel is shown.
+@MainActor
+private func renderSidebarPanel(pipeline: RenderPipeline, state: EditorState, rect: Rect) -> (row: Int, col: Int)? {
+    let colorScheme = state.colorScheme
+    switch state.activeSidebarPanel {
+        case .explorer:
+            renderTreePanel(pipeline: pipeline, state: state, treeRect: rect, colorScheme: colorScheme)
+            return nil
+        case .openDocuments:
+            renderOpenFilesPanel(pipeline: pipeline, state: state, rect: rect, colorScheme: colorScheme)
+            return nil
+        case .search:
+            return renderSearchPanel(pipeline: pipeline, state: state, rect: rect, colorScheme: colorScheme)
+    }
 }

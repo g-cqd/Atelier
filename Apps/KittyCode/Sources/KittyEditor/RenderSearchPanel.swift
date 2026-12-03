@@ -1,5 +1,3 @@
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length
 import Foundation
 import KittySearch
 public import KittyWidgets
@@ -24,7 +22,6 @@ public func renderSearchPanel(
         cell: bgCell
     )
 
-    let maxCol = rect.x + rect.width
     var currentRow = rect.y
     var cursorPosition: (row: Int, col: Int)?
 
@@ -33,92 +30,39 @@ public func renderSearchPanel(
     pipeline.buffer.write(scopeLabel, row: currentRow, col: rect.x + 1, style: colorScheme.lineNumber)
     currentRow += 1
 
-    // Row 1: Query input field
+    // Row 1: Query input field; row 2 (optional): replace input field
     if currentRow < rect.y + rect.height {
-        let query = state.inFileSearch?.query ?? ""
-        let prefix = "> "
-        let availWidth = max(0, rect.width - prefix.count - 1)
-        let displayQuery = String(query.suffix(availWidth))
-        pipeline.buffer.write(prefix, row: currentRow, col: rect.x, style: colorScheme.treeBg)
-        pipeline.buffer.write(
-            displayQuery,
-            row: currentRow,
-            col: rect.x + prefix.count,
-            style: colorScheme.editorText
-        )
-
-        if state.mode == .searchPanel, state.searchPanelFocus == .findField {
-            let displayLen = min(query.count, availWidth)
-            let cursorCol = rect.x + prefix.count + displayLen
-            cursorPosition = (row: currentRow, col: min(cursorCol, maxCol - 1))
-        }
+        let focused = state.mode == .searchPanel && state.searchPanelFocus == .findField
+        let field = InputField(prefix: "> ", text: state.inFileSearch?.query ?? "", focused: focused)
+        cursorPosition = field.draw(at: currentRow, in: rect, pipeline: pipeline, colorScheme: colorScheme)
         currentRow += 1
     }
-
-    // Row 2 (optional): Replace input field
     if state.inFileSearch?.showReplace == true, currentRow < rect.y + rect.height {
-        let replaceText = state.inFileSearch?.replaceText ?? ""
-        let prefix = "↳ "
-        let availWidth = max(0, rect.width - prefix.count - 1)
-        let displayText = String(replaceText.suffix(availWidth))
-        pipeline.buffer.write(prefix, row: currentRow, col: rect.x, style: colorScheme.treeBg)
-        pipeline.buffer.write(
-            displayText,
-            row: currentRow,
-            col: rect.x + prefix.count,
-            style: colorScheme.editorText
-        )
-
-        if state.mode == .searchPanel, state.searchPanelFocus == .replaceField {
-            let displayLen = min(replaceText.count, availWidth)
-            let cursorCol = rect.x + prefix.count + displayLen
-            cursorPosition = (row: currentRow, col: min(cursorCol, maxCol - 1))
-        }
+        let focused = state.mode == .searchPanel && state.searchPanelFocus == .replaceField
+        let field = InputField(prefix: "↳ ", text: state.inFileSearch?.replaceText ?? "", focused: focused)
+        cursorPosition =
+            field.draw(at: currentRow, in: rect, pipeline: pipeline, colorScheme: colorScheme) ?? cursorPosition
         currentRow += 1
     }
 
     // Toggle indicators
     if currentRow < rect.y + rect.height {
-        let caseSensitive = state.inFileSearch?.isCaseSensitive ?? false
-        let isRegex = state.inFileSearch?.isRegex ?? false
-        let aaLabel = caseSensitive ? "[Aa]" : " Aa "
-        let reLabel = isRegex ? "[.*]" : " .* "
-        let scopeLabel = state.searchTarget == .workspace ? "[WS]" : "[F] "
-        pipeline.buffer.write(
-            aaLabel,
-            row: currentRow,
-            col: rect.x + 1,
-            style: colorScheme.lineNumber
-        )
-        pipeline.buffer.write(
-            reLabel,
-            row: currentRow,
-            col: rect.x + 6,
-            style: colorScheme.lineNumber
-        )
-        pipeline.buffer.write(
-            scopeLabel,
-            row: currentRow,
-            col: rect.x + 11,
-            style: colorScheme.lineNumber
-        )
+        let labels = [
+            state.inFileSearch?.isCaseSensitive == true ? "[Aa]" : " Aa ",
+            state.inFileSearch?.isRegex == true ? "[.*]" : " .* ",
+            state.searchTarget == .workspace ? "[WS]" : "[F] "
+        ]
+        for (index, label) in labels.enumerated() {
+            pipeline.buffer.write(label, row: currentRow, col: rect.x + 1 + 5 * index, style: colorScheme.lineNumber)
+        }
         currentRow += 1
     }
 
     // Summary line
     if currentRow < rect.y + rect.height {
-        let summary: String
-        if state.searchTarget == .workspace {
-            summary = state.workspaceSearchSummary
-        } else {
-            summary = inFileSearchSummary(state.inFileSearch)
-        }
-        pipeline.buffer.write(
-            summary,
-            row: currentRow,
-            col: rect.x + 1,
-            style: colorScheme.lineNumber
-        )
+        let summary =
+            state.searchTarget == .workspace ? state.workspaceSearchSummary : inFileSearchSummary(state.inFileSearch)
+        pipeline.buffer.write(summary, row: currentRow, col: rect.x + 1, style: colorScheme.lineNumber)
         currentRow += 1
     }
 
@@ -172,87 +116,29 @@ private func renderInFileResults(
     colorScheme: EditorState.ColorScheme
 ) {
     guard let search = state.inFileSearch, !search.matches.isEmpty else { return }
-
-    let scrollOffset = state.searchPanelScrollOffset
     let matches = search.matches
-
-    for i in 0 ..< availRows {
-        let matchIdx = scrollOffset + i
+    for offset in 0 ..< availRows {
+        let matchIdx = state.searchPanelScrollOffset + offset
         guard matchIdx < matches.count else { break }
-
         let match = matches[matchIdx]
-        let displayRow = startRow + i
-
-        let lineNum = "\(match.row + 1):"
-        let snippet: String
-        let line = match.row >= 0 && match.row < state.fileLineCount ? state.fileLine(at: match.row) : ""
-        if match.row >= 0, match.row < state.fileLineCount {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            let snippetWidth = max(0, rect.width - lineNum.count - 2)
-            snippet = String(trimmed.prefix(snippetWidth))
-        } else {
-            snippet = ""
-        }
-
-        let isSelected =
-            state.searchPanelFocus == .resultsList
-            && matchIdx == state.searchPanelSelectedIndex
+        let label = "\(match.row + 1):"
+        let inFile = match.row >= 0 && match.row < state.fileLineCount
+        let line = inFile ? state.fileLine(at: match.row) : ""
+        let snippetWidth = max(0, rect.width - label.count - 2)
+        let isSelected = state.searchPanelFocus == .resultsList && matchIdx == state.searchPanelSelectedIndex
         let isActive = matchIdx == search.activeMatchIndex
-        let rowStyle: Style
-        if isSelected {
-            rowStyle = colorScheme.treeSelected
-        } else if isActive {
-            rowStyle = colorScheme.activeSearchMatch
-        } else {
-            rowStyle = colorScheme.treeBg
-        }
-
-        if isSelected || isActive {
-            let rowBgCell = Cell(character: " ", style: rowStyle)
-            pipeline.buffer.fill(
-                row: displayRow,
-                col: rect.x,
-                width: rect.width,
-                height: 1,
-                cell: rowBgCell
-            )
-        }
-
-        pipeline.buffer.write(
-            lineNum,
-            row: displayRow,
-            col: rect.x + 1,
-            style: colorScheme.lineNumber
+        ResultRow(
+            row: startRow + offset,
+            label: label,
+            snippet: inFile ? String(line.trimmingCharacters(in: .whitespaces).prefix(snippetWidth)) : "",
+            source: inFile ? line : nil,
+            columns: (match.colStart, match.colEnd),
+            style: isSelected
+                ? colorScheme.treeSelected : isActive ? colorScheme.activeSearchMatch : colorScheme.treeBg,
+            filled: isSelected || isActive,
+            matchStyle: isActive ? colorScheme.activeSearchMatch : colorScheme.searchMatch
         )
-
-        let snippetCol = rect.x + 1 + lineNum.count
-        pipeline.buffer.write(snippet, row: displayRow, col: snippetCol, style: rowStyle)
-
-        // Highlight the matched text span within the snippet
-        if match.row >= 0, match.row < state.fileLineCount {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            let leadingWhitespace = line.count - trimmed.count
-            let matchStartInSnippet = max(0, match.colStart - leadingWhitespace)
-            let matchEndInSnippet = max(0, match.colEnd - leadingWhitespace)
-            let snippetWidth = max(0, rect.width - lineNum.count - 2)
-            if matchStartInSnippet < snippetWidth, matchEndInSnippet > 0 {
-                let highlightStart = max(0, matchStartInSnippet)
-                let highlightEnd = min(snippetWidth, matchEndInSnippet)
-                if highlightStart < highlightEnd {
-                    let matchStyle = isActive ? colorScheme.activeSearchMatch : colorScheme.searchMatch
-                    let chars = Array(trimmed)
-                    let startIdx = min(highlightStart, chars.count)
-                    let endIdx = min(highlightEnd, chars.count)
-                    let matchText = String(chars[startIdx ..< endIdx])
-                    pipeline.buffer.write(
-                        matchText,
-                        row: displayRow,
-                        col: snippetCol + highlightStart,
-                        style: matchStyle
-                    )
-                }
-            }
-        }
+        .draw(in: rect, pipeline: pipeline, colorScheme: colorScheme)
     }
 }
 
@@ -267,122 +153,123 @@ private func renderWorkspaceResults(
 ) {
     guard !state.workspaceSearchResults.isEmpty else {
         if state.isSearchingWorkspace {
-            pipeline.buffer.write(
-                "Searching...",
-                row: startRow,
-                col: rect.x + 1,
-                style: colorScheme.lineNumber
-            )
+            pipeline.buffer.write("Searching...", row: startRow, col: rect.x + 1, style: colorScheme.lineNumber)
         }
         return
     }
-
     let scrollOffset = state.searchPanelScrollOffset
     var flatIndex = 0
     var displayedRows = 0
-
+    func isSelected(_ index: Int) -> Bool {
+        state.searchPanelFocus == .resultsList && index == state.searchPanelSelectedIndex
+    }
     for fileResult in state.workspaceSearchResults {
         guard displayedRows < availRows else { break }
-
         // File header row
         if flatIndex >= scrollOffset {
-            let displayRow = startRow + displayedRows
-            let headerText = "\(fileResult.fileName) (\(fileResult.matches.count))"
-            let isSelected =
-                state.searchPanelFocus == .resultsList
-                && flatIndex == state.searchPanelSelectedIndex
-            let headerStyle = isSelected ? colorScheme.treeSelected : colorScheme.treeDir
-            if isSelected {
-                let rowBgCell = Cell(character: " ", style: headerStyle)
+            let selected = isSelected(flatIndex)
+            let style = selected ? colorScheme.treeSelected : colorScheme.treeDir
+            let row = startRow + displayedRows
+            if selected {
                 pipeline.buffer.fill(
-                    row: displayRow,
+                    row: row,
                     col: rect.x,
                     width: rect.width,
                     height: 1,
-                    cell: rowBgCell
+                    cell: Cell(character: " ", style: style)
                 )
             }
-            pipeline.buffer.write(
-                headerText,
-                row: displayRow,
-                col: rect.x + 1,
-                style: headerStyle
-            )
+            let header = "\(fileResult.fileName) (\(fileResult.matches.count))"
+            pipeline.buffer.write(header, row: row, col: rect.x + 1, style: style)
             displayedRows += 1
         }
         flatIndex += 1
-
         // Match rows
         for match in fileResult.matches {
             guard displayedRows < availRows else { break }
             if flatIndex >= scrollOffset {
-                let displayRow = startRow + displayedRows
-                let lineNum = "  \(match.row + 1):"
-                let snippetIdx = match.row
-                let snippet: String
-                if snippetIdx >= 0, snippetIdx < fileResult.contextSnippets.count {
-                    let snippetWidth = max(0, rect.width - lineNum.count - 2)
-                    snippet = String(fileResult.contextSnippets[snippetIdx].prefix(snippetWidth))
-                } else {
-                    snippet = ""
-                }
-
-                let isSelected =
-                    state.searchPanelFocus == .resultsList
-                    && flatIndex == state.searchPanelSelectedIndex
-                let rowStyle = isSelected ? colorScheme.treeSelected : colorScheme.treeBg
-
-                if isSelected {
-                    let rowBgCell = Cell(character: " ", style: rowStyle)
-                    pipeline.buffer.fill(
-                        row: displayRow,
-                        col: rect.x,
-                        width: rect.width,
-                        height: 1,
-                        cell: rowBgCell
-                    )
-                }
-
-                let snippetCol = rect.x + 1 + lineNum.count
-                pipeline.buffer.write(
-                    lineNum,
-                    row: displayRow,
-                    col: rect.x + 1,
-                    style: colorScheme.lineNumber
+                let label = "  \(match.row + 1):"
+                let source =
+                    fileResult.contextSnippets.indices.contains(match.row) ? fileResult.contextSnippets[match.row] : nil
+                let selected = isSelected(flatIndex)
+                ResultRow(
+                    row: startRow + displayedRows,
+                    label: label,
+                    snippet: source.map { String($0.prefix(max(0, rect.width - label.count - 2))) } ?? "",
+                    source: source,
+                    columns: (match.colStart, match.colEnd),
+                    style: selected ? colorScheme.treeSelected : colorScheme.treeBg,
+                    filled: selected,
+                    matchStyle: selected ? colorScheme.activeSearchMatch : colorScheme.searchMatch
                 )
-                pipeline.buffer.write(snippet, row: displayRow, col: snippetCol, style: rowStyle)
-
-                // Highlight matched span within snippet
-                if snippetIdx >= 0, snippetIdx < fileResult.contextSnippets.count {
-                    let snippetText = fileResult.contextSnippets[snippetIdx]
-                    let trimmed = snippetText.trimmingCharacters(in: .whitespaces)
-                    let leadingWS = snippetText.count - trimmed.count
-                    let snippetWidth = max(0, rect.width - lineNum.count - 2)
-                    let mStart = max(0, match.colStart - leadingWS)
-                    let mEnd = max(0, match.colEnd - leadingWS)
-                    if mStart < snippetWidth, mEnd > 0 {
-                        let hStart = max(0, mStart)
-                        let hEnd = min(snippetWidth, mEnd)
-                        if hStart < hEnd {
-                            let matchStyle =
-                                isSelected
-                                ? colorScheme.activeSearchMatch : colorScheme.searchMatch
-                            let chars = Array(trimmed)
-                            let sIdx = min(hStart, chars.count)
-                            let eIdx = min(hEnd, chars.count)
-                            let matchText = String(chars[sIdx ..< eIdx])
-                            pipeline.buffer.write(
-                                matchText,
-                                row: displayRow,
-                                col: snippetCol + hStart,
-                                style: matchStyle
-                            )
-                        }
-                    }
-                }
+                .draw(in: rect, pipeline: pipeline, colorScheme: colorScheme)
                 displayedRows += 1
             }
             flatIndex += 1
         }
+    }
+}
+
+/// A search input on one row: its prefix, then as much of the end of its text as fits.
+private struct InputField {
+    let prefix: String
+    let text: String
+    let focused: Bool
+
+    /// Draws the field on `row`; the input cursor after its text when focused, nil otherwise.
+    @MainActor
+    func draw(at row: Int, in rect: Rect, pipeline: RenderPipeline, colorScheme: EditorState.ColorScheme) -> (
+        row: Int, col: Int
+    )? {
+        let availWidth = max(0, rect.width - prefix.count - 1)
+        pipeline.buffer.write(prefix, row: row, col: rect.x, style: colorScheme.treeBg)
+        pipeline.buffer.write(
+            String(text.suffix(availWidth)),
+            row: row,
+            col: rect.x + prefix.count,
+            style: colorScheme.editorText
+        )
+        guard focused else { return nil }
+        let cursorCol = rect.x + prefix.count + min(text.count, availWidth)
+        return (row: row, col: min(cursorCol, rect.x + rect.width - 1))
+    }
+}
+
+/// One search result row: its background when it stands out, its line label in the line-number colour, its snippet,
+/// and the match drawn over the snippet. The match's columns count in `source`, whose leading whitespace the snippet
+/// left out.
+private struct ResultRow {
+    let row: Int
+    let label: String
+    let snippet: String
+    let source: String?
+    let columns: (start: Int, end: Int)
+    let style: Style
+    let filled: Bool
+    let matchStyle: Style
+
+    @MainActor
+    func draw(in rect: Rect, pipeline: RenderPipeline, colorScheme: EditorState.ColorScheme) {
+        if filled {
+            pipeline.buffer.fill(
+                row: row,
+                col: rect.x,
+                width: rect.width,
+                height: 1,
+                cell: Cell(character: " ", style: style)
+            )
+        }
+        pipeline.buffer.write(label, row: row, col: rect.x + 1, style: colorScheme.lineNumber)
+        let snippetCol = rect.x + 1 + label.count
+        pipeline.buffer.write(snippet, row: row, col: snippetCol, style: style)
+        guard let source else { return }
+        let trimmed = Array(source.trimmingCharacters(in: .whitespaces))
+        let leading = source.count - trimmed.count
+        let snippetWidth = max(0, rect.width - label.count - 2)
+        let start = max(0, columns.start - leading)
+        let end = min(snippetWidth, max(0, columns.end - leading))
+        guard start < snippetWidth, start < end else { return }
+        let text = String(trimmed[min(start, trimmed.count) ..< min(end, trimmed.count)])
+        pipeline.buffer.write(text, row: row, col: snippetCol + start, style: matchStyle)
     }
 }

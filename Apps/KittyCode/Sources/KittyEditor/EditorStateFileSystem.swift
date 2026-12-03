@@ -1,11 +1,9 @@
 import AemiCore
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length function_parameter_count
 import Foundation
 import KittyApp
 import KittyFileTree
 import KittySyntax
-public import KittyWorkspace
+import KittyWorkspace
 import System
 import TerminalKitIO
 import TerminalKitStyle
@@ -230,31 +228,13 @@ extension EditorState {
             statusMessage = "No active buffer"
             return false
         }
-
-        guard SecurePath.isValid(destinationPath, root: rootPath) else {
-            statusMessage = "Access denied: cannot save outside project root"
+        if let refusal = saveRefusal(
+            of: activeBuffer,
+            to: destinationPath,
+            overwritingDiskChanges: overwritingDiskChanges
+        ) {
+            statusMessage = refusal
             return false
-        }
-
-        if let existingIndex = bufferManager.bufferIndex(forPath: destinationPath),
-            existingIndex != bufferManager.activeIndex
-        {
-            statusMessage =
-                "Already open: \(URL(fileURLWithPath: destinationPath).lastPathComponent)"
-            return false
-        }
-
-        if activeBuffer.isFile(at: destinationPath) {
-            // An autosave still writing this file would land after this save and bring back the older text.
-            guard !activeBuffer.isSavingInBackground else {
-                statusMessage = "\(activeBuffer.fileName) is being autosaved: save again in a moment"
-                return false
-            }
-            guard overwritingDiskChanges || !activeBuffer.conflictsWithDisk() else {
-                statusMessage = KeymapResolver(config: config)
-                    .diskConflictHint(for: activeBuffer.fileName, keybindingMode: config.keybindingMode)
-                return false
-            }
         }
 
         let targetURL = URL(fileURLWithPath: destinationPath)
@@ -286,20 +266,7 @@ extension EditorState {
                 refreshHighlights()
             }
 
-            activeBuffer.filePath = destinationPath
-            activeBuffer.fileName = savedName
-            activeBuffer.language = savedLanguage
-            activeBuffer.lineEnding = currentLineEnding
-            // The file's own date, read back: the next comparison with the disk then sees this save as the buffer's.
-            activeBuffer.lastModifiedDate = WorkspaceFileLoading.modificationDate(ofFileAt: destinationPath)
-            activeBuffer.externallyModified = false
-            activeBuffer.didInvalidateHistoryOnLastRefresh = false
-            if let currentSnapshot = activeBufferSnapshot() {
-                activeBuffer.editHistory.markSaved(currentSnapshot)
-                activeBuffer.isDirty = activeBuffer.editHistory.isDirty(current: currentSnapshot)
-            } else {
-                activeBuffer.isDirty = false
-            }
+            markSaved(activeBuffer, at: destinationPath, name: savedName, language: savedLanguage)
 
             if !previousPath.isEmpty && previousPath != destinationPath {
                 fileWatcherIntegration?.unwatchClosedFile(previousPath)
@@ -326,6 +293,51 @@ extension EditorState {
             statusMessage = "Error saving: \(error.localizedDescription)"
             TerminalLogger.error("Saving \(destinationPath) failed: \(error)")
             return false
+        }
+    }
+
+    /// Why `buffer` may not be saved to `destinationPath`, or nil when it may: the path is outside the project, another
+    /// buffer has it open, or, for the buffer's own file, an autosave is still writing it or it changed on disk.
+    private func saveRefusal(
+        of buffer: DocumentBuffer,
+        to destinationPath: String,
+        overwritingDiskChanges: Bool
+    ) -> String? {
+        guard SecurePath.isValid(destinationPath, root: rootPath) else {
+            return "Access denied: cannot save outside project root"
+        }
+        if let existingIndex = bufferManager.bufferIndex(forPath: destinationPath),
+            existingIndex != bufferManager.activeIndex
+        {
+            return "Already open: \(URL(fileURLWithPath: destinationPath).lastPathComponent)"
+        }
+        guard buffer.isFile(at: destinationPath) else { return nil }
+        // An autosave still writing this file would land after this save and bring back the older text.
+        if buffer.isSavingInBackground {
+            return "\(buffer.fileName) is being autosaved: save again in a moment"
+        }
+        if !overwritingDiskChanges, buffer.conflictsWithDisk() {
+            return KeymapResolver(config: config)
+                .diskConflictHint(for: buffer.fileName, keybindingMode: config.keybindingMode)
+        }
+        return nil
+    }
+
+    /// Records in `buffer` that it was just written to `path`: its name, language and line ending, the file's own
+    /// date read back (so the next comparison with the disk sees this save as the buffer's), and a clean history mark.
+    private func markSaved(_ buffer: DocumentBuffer, at path: String, name: String, language: String?) {
+        buffer.filePath = path
+        buffer.fileName = name
+        buffer.language = language
+        buffer.lineEnding = currentLineEnding
+        buffer.lastModifiedDate = WorkspaceFileLoading.modificationDate(ofFileAt: path)
+        buffer.externallyModified = false
+        buffer.didInvalidateHistoryOnLastRefresh = false
+        if let currentSnapshot = activeBufferSnapshot() {
+            buffer.editHistory.markSaved(currentSnapshot)
+            buffer.isDirty = buffer.editHistory.isDirty(current: currentSnapshot)
+        } else {
+            buffer.isDirty = false
         }
     }
 
@@ -493,111 +505,5 @@ extension EditorState {
         renderRefreshSource?.invalidate()
         schedulePostLoadProcessing(for: buffer, content: loadedFile.content)
         retire(consume retired)
-    }
-
-    public func schedulePostLoadProcessing(for buffer: DocumentBuffer, content: String) {
-        buffer.postOpenProcessingTask?.cancel()
-
-        let version = buffer.documentVersion
-        let language = buffer.language
-        let theme = syntaxTheme
-        let textBuffer = buffer.textBuffer
-        let shouldHighlight =
-            config.syntax.enabled
-            && !(language.map(config.syntax.disabledLanguages.contains) ?? false)
-        let showGrammarLoading = shouldHighlight && language != nil
-        let tabSize = config.editor.tabSize
-        let taskProvider = self.taskProvider
-
-        if bufferManager.activeBuffer === buffer {
-            isLoadingGrammar = showGrammarLoading
-        }
-
-        buffer.postOpenProcessingTask = taskProvider.task(role: .work) { [weak self, weak buffer] in
-            enum PostLoadResult {
-                case maxLineWidth(Int)
-                case highlightedLines([[StyledSpan]], fromGrammar: Bool)
-            }
-
-            let (maxLineWidth, highlightedLines, fromGrammar) = await withTaskGroup(
-                of: PostLoadResult.self,
-                returning: (Int, [[StyledSpan]]?, Bool).self
-            ) { group in
-                group.addTask(priority: .utility) {
-                    .maxLineWidth(
-                        TextDocument.computeMaxLineWidth(in: textBuffer, tabSize: tabSize)
-                    )
-                }
-
-                if shouldHighlight {
-                    group.addTask(priority: .userInitiated) {
-                        if let language {
-                            _ = await LanguageHighlighter.ensureArtifacts(
-                                for: language,
-                                taskProvider: taskProvider
-                            )
-                        }
-                        if let grammarLines = LanguageHighlighter.makeSession(language: language, theme: theme)
-                            .grammarHighlightedDocument(source: content)
-                        {
-                            return .highlightedLines(grammarLines, fromGrammar: true)
-                        }
-                        return .highlightedLines(
-                            LanguageHighlighter.makeSession(language: language, theme: theme, preferGrammar: false)
-                                .highlightDocument(source: content),
-                            fromGrammar: false
-                        )
-                    }
-                }
-
-                var resolvedMaxLineWidth = 0
-                var resolvedHighlightedLines: [[StyledSpan]]?
-                var resolvedFromGrammar = false
-
-                for await result in group {
-                    switch result {
-                        case .maxLineWidth(let width):
-                            resolvedMaxLineWidth = width
-                        case .highlightedLines(let lines, let fromGrammar):
-                            resolvedHighlightedLines = lines
-                            resolvedFromGrammar = fromGrammar
-                    }
-                }
-
-                return (resolvedMaxLineWidth, resolvedHighlightedLines, resolvedFromGrammar)
-            }
-
-            // A cancelled pass was replaced, and whoever cancelled it cleared the handle.
-            guard !Task.isCancelled else { return }
-            guard let self, let buffer else { return }
-            // Cleared on every other way out too: while it is set, the state's full pass leaves the buffer to this one.
-            buffer.postOpenProcessingTask = nil
-            guard buffer.documentVersion == version else {
-                // The text changed without cancelling this pass, so nothing else will highlight and measure it.
-                if self.bufferManager.activeBuffer === buffer { self.requestFullHighlight() }
-                return
-            }
-
-            buffer.cachedMaxLineWidth = maxLineWidth
-            if let highlightedLines {
-                buffer.highlightedLines = LineHighlights(highlightedLines)
-                buffer.highlightSession = nil
-                // A grammar that colored the file whole qualifies it: later passes keep coloring from it (book D36).
-                buffer.qualifiedGrammarLanguage = fromGrammar ? language : nil
-                buffer.grammarHighlightedText =
-                    fromGrammar
-                    ? HighlightedText(documentVersion: version, contentHash: textBuffer.contentHash) : nil
-            }
-
-            if self.bufferManager.activeBuffer === buffer {
-                self.cachedMaxLineWidth = maxLineWidth
-                if highlightedLines != nil {
-                    self.highlightedLines = buffer.highlightedLines
-                    self.markContentAllDirty()
-                }
-                self.isLoadingGrammar = false
-                self.renderRefreshSource?.invalidate()
-            }
-        }
     }
 }

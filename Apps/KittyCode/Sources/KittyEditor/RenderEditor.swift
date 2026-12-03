@@ -1,10 +1,8 @@
 import KittyFileTree
 import KittyGit
 import KittySearch
-import KittyWidgets
+public import KittyWidgets
 import KittyWorkspace
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_parameter_count
 import TerminalKitCodecs
 import TerminalKitIO
 public import TerminalKitRender
@@ -33,19 +31,16 @@ private func editorWhitespaceConfig(
 public func renderEditorPanel(
     pipeline: RenderPipeline,
     state: EditorState,
-    editorStart: Int,
-    editorWidth: Int,
-    contentStartRow: Int,
-    contentRows: Int,
+    rect: Rect,
     colorScheme: EditorState.ColorScheme
 ) -> (row: Int, col: Int)? {
     if state.bufferManager.isEmpty && state.isFileEmpty {
         renderEmptyEditor(
             pipeline: pipeline,
-            editorStart: editorStart,
-            editorWidth: editorWidth,
-            contentStartRow: contentStartRow,
-            contentRows: contentRows,
+            editorStart: rect.x,
+            editorWidth: rect.width,
+            contentStartRow: rect.y,
+            contentRows: rect.height,
             colorScheme: colorScheme
         )
         return nil
@@ -88,7 +83,6 @@ public func renderEditorPanel(
         wrapLayoutCache: wrapLayoutCache
     )
 
-    let rect = Rect(x: editorStart, y: contentStartRow, width: editorWidth, height: contentRows)
     if let chrome = pipeline.chrome {
         // Backgrounds and bars are pixels under the cells; the cells keep foregrounds only.
         pipeline.chromeElements.append(

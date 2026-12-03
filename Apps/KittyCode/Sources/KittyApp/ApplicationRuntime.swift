@@ -1,5 +1,3 @@
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length
 public import AemiCore
 import Foundation
 import KittyWidgets
@@ -135,51 +133,8 @@ public final class ApplicationRuntime {
         } catch {
             throw .terminalSetupFailed(String(describing: error))
         }
-
-        defer {
-            let cleanup =
-                PixelChrome.deleteAllBytes
-                + EscapeSequences.popKeyboardMode
-                + EscapeSequences.disableMouseSGR
-                + EscapeSequences.disableFocusEvents
-                + EscapeSequences.disableBracketedPaste
-                + EscapeSequences.showCursor
-                + EscapeSequences.leaveAlternateScreen
-            // Best-effort cleanup — log but don't propagate errors during teardown
-            do {
-                try connection.write(cleanup)
-            } catch {
-                TerminalLogger.warning("Cleanup write failed: \(error)")
-            }
-            do {
-                try connection.restoreMode()
-            } catch {
-                TerminalLogger.warning("Restore mode failed: \(error)")
-            }
-        }
-
-        // Setup terminal
-        let setup =
-            EscapeSequences.enterAlternateScreen
-            + EscapeSequences.hideCursor
-            + EscapeSequences.clearScreen
-            + EscapeSequences.pushKeyboardMode(flags: 31)
-            + EscapeSequences.enableMouseSGR
-            + EscapeSequences.enableFocusEvents
-            + EscapeSequences.enableBracketedPaste
-        do {
-            try connection.write(setup)
-        } catch {
-            throw .terminalSetupFailed(String(describing: error))
-        }
-
-        // Get terminal size, limited so that an absurd report cannot size the cell buffers
-        let size: TerminalSize
-        do {
-            size = TerminalCapabilities.clampedSize(try connection.getSize())
-        } catch {
-            throw .terminalSetupFailed("Could not get terminal size")
-        }
+        defer { restoreTerminal() }
+        let size = try setUpTerminal()
 
         let pipeline = RenderPipeline(
             connection: connection,
@@ -194,41 +149,8 @@ public final class ApplicationRuntime {
         configureInputSource(inputSource)
         let readTask = inputSource.start()
 
-        // `withObservationTracking` fires once, so the loop tracks `tick` afresh after every change.
-        let observationTask: Task<Void, Never>?
-        if let renderClock {
-            observationTask = taskProvider.task(role: .observation) { @MainActor [weak inputSource] in
-                while !Task.isCancelled {
-                    await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-                        withObservationTracking {
-                            _ = renderClock.tick
-                        } onChange: {
-                            cont.resume()
-                        }
-                    }
-                    guard !Task.isCancelled else { return }
-                    inputSource?.inject(.refresh)
-                }
-            }
-        } else {
-            observationTask = nil
-        }
-
-        // Resize and shutdown arrive on TerminalKit's signal thread; both only touch thread-safe state.
-        let conn = connection
-        let signals = makeSignals(
-            { [inputSource] in
-                // Query new size and inject resize event
-                if let newSize = try? conn.getSize() {
-                    inputSource.inject(.resize(TerminalCapabilities.clampedSize(newSize)))
-                } else {
-                    TerminalLogger.debug(public: "Failed to query terminal size on SIGWINCH")
-                }
-            },
-            { [inputSource] _ in
-                inputSource.stop()
-            }
-        )
+        let observationTask = renderClock.map { observe($0, refreshing: inputSource) }
+        let signals = signalSession(feeding: inputSource)
         do {
             try signals.start()
         } catch {
@@ -273,6 +195,88 @@ public final class ApplicationRuntime {
             }
         }
         observationTask?.cancel()
+    }
+
+    /// Writes the session's terminal setup and reads its size, limited so that an absurd report cannot size the cell
+    /// buffers.
+    /// - Throws: `AppError.terminalSetupFailed` when the write or the size query fails.
+    private func setUpTerminal() throws(AppError) -> TerminalSize {
+        let setup =
+            EscapeSequences.enterAlternateScreen
+            + EscapeSequences.hideCursor
+            + EscapeSequences.clearScreen
+            + EscapeSequences.pushKeyboardMode(flags: 31)
+            + EscapeSequences.enableMouseSGR
+            + EscapeSequences.enableFocusEvents
+            + EscapeSequences.enableBracketedPaste
+        do {
+            try connection.write(setup)
+        } catch {
+            throw .terminalSetupFailed(String(describing: error))
+        }
+        do {
+            return TerminalCapabilities.clampedSize(try connection.getSize())
+        } catch {
+            throw .terminalSetupFailed("Could not get terminal size")
+        }
+    }
+
+    /// Undoes ``setUpTerminal()`` and raw mode, best effort: a failure is logged, never thrown, during teardown.
+    private func restoreTerminal() {
+        let cleanup =
+            PixelChrome.deleteAllBytes
+            + EscapeSequences.popKeyboardMode
+            + EscapeSequences.disableMouseSGR
+            + EscapeSequences.disableFocusEvents
+            + EscapeSequences.disableBracketedPaste
+            + EscapeSequences.showCursor
+            + EscapeSequences.leaveAlternateScreen
+        do {
+            try connection.write(cleanup)
+        } catch {
+            TerminalLogger.warning("Cleanup write failed: \(error)")
+        }
+        do {
+            try connection.restoreMode()
+        } catch {
+            TerminalLogger.warning("Restore mode failed: \(error)")
+        }
+    }
+
+    /// A task injecting `InputEvent.refresh` into `inputSource` whenever `renderClock` ticks. `withObservationTracking`
+    /// fires once, so the loop tracks `tick` afresh after every change.
+    private func observe(_ renderClock: RenderClock, refreshing inputSource: InputSource) -> Task<Void, Never> {
+        taskProvider.task(role: .observation) { @MainActor [weak inputSource] in
+            while !Task.isCancelled {
+                await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                    withObservationTracking {
+                        _ = renderClock.tick
+                    } onChange: {
+                        cont.resume()
+                    }
+                }
+                guard !Task.isCancelled else { return }
+                inputSource?.inject(.refresh)
+            }
+        }
+    }
+
+    /// The session's signal delivery: a resize queries the new size and injects it, a shutdown stops the input. Both
+    /// arrive on TerminalKit's signal thread and only touch thread-safe state.
+    private func signalSession(feeding inputSource: InputSource) -> any SignalSession {
+        let conn = connection
+        return makeSignals(
+            { [inputSource] in
+                if let newSize = try? conn.getSize() {
+                    inputSource.inject(.resize(TerminalCapabilities.clampedSize(newSize)))
+                } else {
+                    TerminalLogger.debug(public: "Failed to query terminal size on SIGWINCH")
+                }
+            },
+            { [inputSource] _ in
+                inputSource.stop()
+            }
+        )
     }
 
     /// Run an App type, rendering its body into the terminal and dispatching events through the view hierarchy.

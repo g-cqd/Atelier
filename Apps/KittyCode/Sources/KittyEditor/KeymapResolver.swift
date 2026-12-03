@@ -1,5 +1,3 @@
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length type_body_length
 import TerminalKitCodecs
 import TerminalKitInput
 
@@ -16,7 +14,6 @@ public struct KeymapResolver: Sendable {
 
     public init(config: KittyConfig) {
         var global: [KeyStroke: CommandID] = [:]
-        var context: [KeyContext: [KeyStroke: CommandID]] = [:]
 
         switch config.keybindingMode {
             case .nano, .vim:
@@ -25,139 +22,12 @@ public struct KeymapResolver: Sendable {
                 Self.buildKittyCodeDefaults(config: config, global: &global)
         }
 
-        // Editor context bindings
-        var editorBindings: [KeyStroke: CommandID] = [:]
-        editorBindings[KeyStroke(keyCode: AsciiKey.b, modifiers: .alt)] = .editorWordBackward
-        editorBindings[KeyStroke(keyCode: AsciiKey.f, modifiers: .alt)] = .editorWordForward
-
-        // Arrow keys
-        editorBindings[KeyStroke(keyCode: Key.down.rawValue)] = .editorMoveDown
-        editorBindings[KeyStroke(keyCode: Key.up.rawValue)] = .editorMoveUp
-        editorBindings[KeyStroke(keyCode: Key.left.rawValue)] = .editorMoveLeft
-        editorBindings[KeyStroke(keyCode: Key.right.rawValue)] = .editorMoveRight
-
-        // Page navigation
-        editorBindings[KeyStroke(keyCode: Key.down.rawValue, modifiers: .alt)] = .editorMoveDownPage
-        editorBindings[KeyStroke(keyCode: Key.up.rawValue, modifiers: .alt)] = .editorMoveUpPage
-        editorBindings[KeyStroke(keyCode: Key.pageDown.rawValue)] = .editorMoveDownPage
-        editorBindings[KeyStroke(keyCode: Key.pageUp.rawValue)] = .editorMoveUpPage
-
-        // Word navigation aliases (Ctrl+Left/Right, Alt+Left/Right)
-        editorBindings[KeyStroke(keyCode: Key.left.rawValue, modifiers: .ctrl)] = .editorWordBackward
-        editorBindings[KeyStroke(keyCode: Key.right.rawValue, modifiers: .ctrl)] =
-            .editorWordForward
-        editorBindings[KeyStroke(keyCode: Key.left.rawValue, modifiers: .alt)] = .editorWordBackward
-        editorBindings[KeyStroke(keyCode: Key.right.rawValue, modifiers: .alt)] =
-            .editorWordForward
-
-        // Home/End
-        editorBindings[KeyStroke(keyCode: Key.home.rawValue)] = .editorHome
-        editorBindings[KeyStroke(keyCode: Key.end.rawValue)] = .editorEnd
-
-        // Enter and Backspace
-        editorBindings[KeyStroke(keyCode: Key.enter.rawValue)] = .editorInsertNewline
-        editorBindings[KeyStroke(keyCode: Key.enterAlt.rawValue)] = .editorInsertNewline
-        editorBindings[KeyStroke(keyCode: Key.backspace.rawValue)] = .editorDeleteBackward
-        editorBindings[KeyStroke(keyCode: Key.backspaceAlt.rawValue)] = .editorDeleteBackward
-
-        context[.editor] = editorBindings
-
-        // Vim normal mode context bindings
-        var vimNormalBindings: [KeyStroke: CommandID] = [:]
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.colon)] = .vimEnterCommandLine
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.colon, modifiers: .shift)] =
-            .vimEnterCommandLine
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.i)] = .vimEnterInsert
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.h)] = .vimMoveLeft
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.j)] = .vimMoveDown
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.k)] = .vimMoveUp
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.l)] = .vimMoveRight
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.g, modifiers: .shift)] = .vimGotoLastLine
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.v)] = .vimEnterVisual
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.v - 32, modifiers: .shift)] =
-            .vimEnterVisualLine
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.w)] = .vimMoveWordForward
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.b)] = .vimMoveWordBackward
-        vimNormalBindings[KeyStroke(keyCode: UInt32(UInt8(ascii: "0")))] =
-            .vimMoveLineStart
-        vimNormalBindings[
-            KeyStroke(keyCode: UInt32(UInt8(ascii: "$")), modifiers: .shift)
-        ] =
-            .vimMoveLineEnd
-        vimNormalBindings[KeyStroke(keyCode: AsciiKey.p)] = .vimPaste
-        vimNormalBindings[KeyStroke(keyCode: UInt32(UInt8(ascii: "/")))] =
-            .vimSearchForward
-        context[.editorVimNormal] = vimNormalBindings
-
-        // Vim visual mode context bindings
-        var vimVisualBindings: [KeyStroke: CommandID] = [:]
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.escape)] = .vimExitVisual
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.h)] = .vimMoveLeft
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.j)] = .vimMoveDown
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.k)] = .vimMoveUp
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.l)] = .vimMoveRight
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.w)] = .vimMoveWordForward
-        vimVisualBindings[KeyStroke(keyCode: AsciiKey.b)] = .vimMoveWordBackward
-        vimVisualBindings[KeyStroke(keyCode: UInt32(UInt8(ascii: "0")))] =
-            .vimMoveLineStart
-        vimVisualBindings[
-            KeyStroke(keyCode: UInt32(UInt8(ascii: "$")), modifiers: .shift)
-        ] =
-            .vimMoveLineEnd
-        context[.editorVimVisual] = vimVisualBindings
-
-        // Tree context bindings
-        var treeBindings: [KeyStroke: CommandID] = [:]
-        treeBindings[KeyStroke(keyCode: Key.down.rawValue)] = .treeDown
-        treeBindings[KeyStroke(keyCode: Key.up.rawValue)] = .treeUp
-        treeBindings[KeyStroke(keyCode: Key.enter.rawValue)] = .treeSelect
-        treeBindings[KeyStroke(keyCode: Key.enterAlt.rawValue)] = .treeSelect
-        treeBindings[KeyStroke(keyCode: Key.right.rawValue)] = .treeExpandOrOpen
-        treeBindings[KeyStroke(keyCode: Key.left.rawValue)] = .treeCollapse
-        treeBindings[KeyStroke(keyCode: AsciiKey.tab)] = .focusNext
-        treeBindings[KeyStroke(keyCode: AsciiKey.tab, modifiers: .shift)] = .focusPrevious
-        context[.tree] = treeBindings
-
-        // Search panel context bindings
-        var searchPanelBindings: [KeyStroke: CommandID] = [:]
-        searchPanelBindings[KeyStroke(keyCode: Key.enter.rawValue)] = .searchNext
-        searchPanelBindings[KeyStroke(keyCode: AsciiKey.escape)] = .searchClose
-        searchPanelBindings[KeyStroke(keyCode: AsciiKey.tab)] = .searchFocusResults
-        context[.searchPanel] = searchPanelBindings
-
-        // Prompt context bindings
-        var promptBindings: [KeyStroke: CommandID] = [:]
-        promptBindings[KeyStroke(keyCode: Key.enter.rawValue)] = .promptConfirm
-        promptBindings[KeyStroke(keyCode: Key.enterAlt.rawValue)] = .promptConfirm
-        promptBindings[KeyStroke(keyCode: AsciiKey.escape)] = .promptCancel
-        context[.prompt] = promptBindings
-
-        // Context menu context bindings
-        var contextMenuBindings: [KeyStroke: CommandID] = [:]
-        contextMenuBindings[KeyStroke(keyCode: Key.up.rawValue)] = .contextMenuUp
-        contextMenuBindings[KeyStroke(keyCode: Key.down.rawValue)] = .contextMenuDown
-        contextMenuBindings[KeyStroke(keyCode: Key.enter.rawValue)] = .contextMenuSelect
-        contextMenuBindings[KeyStroke(keyCode: Key.enterAlt.rawValue)] = .contextMenuSelect
-        contextMenuBindings[KeyStroke(keyCode: AsciiKey.escape)] = .contextMenuDismiss
-        context[.contextMenu] = contextMenuBindings
-
         // Apply config string overrides
         Self.applyConfigOverrides(config: config, global: &global)
 
-        // Multi-key sequence bindings (vim normal mode)
-        var sequences: [KeyContext: [[KeyStroke]: CommandID]] = [:]
-        var vimNormalSeqs: [[KeyStroke]: CommandID] = [:]
-        let gKey = KeyStroke(keyCode: AsciiKey.g)
-        let dKey = KeyStroke(keyCode: 0x64)  // 'd'
-        let yKey = KeyStroke(keyCode: AsciiKey.y)
-        vimNormalSeqs[[gKey, gKey]] = .vimGotoFirstLine
-        vimNormalSeqs[[dKey, dKey]] = .vimDeleteLine
-        vimNormalSeqs[[yKey, yKey]] = .vimYankLine
-        sequences[.editorVimNormal] = vimNormalSeqs
-
         self.globalBindings = global
-        self.contextBindings = context
-        self.sequenceBindings = sequences
+        self.contextBindings = Self.contextDefaults
+        self.sequenceBindings = Self.sequenceDefaults
     }
 
     public func resolve(_ stroke: KeyStroke, context: KeyContext, isRepeat: Bool = false) -> CommandID? {

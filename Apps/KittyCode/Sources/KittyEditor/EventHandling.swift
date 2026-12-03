@@ -1,5 +1,3 @@
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable cyclomatic_complexity function_body_length
 import Foundation
 import KittyFileTree
 import TerminalKitCodecs
@@ -29,111 +27,10 @@ public func handleEvent(event: InputEvent, state: EditorState, pipeline: RenderP
                 return handleSearchKey(key, state: state, pipeline: pipeline)
             }
 
-            if key.eventType == .press || key.eventType == .repeat {
-                let stroke = KeyStroke(from: key)
-                let context = KeyContext.from(state: state)
-                let isRepeat = key.eventType == .repeat
-                let resolver = KeymapResolver(config: state.config)
-
-                // Multi-key sequence handling (press only, not repeat)
-                if !isRepeat {
-                    let sequenceTimeout = Duration.milliseconds(
-                        state.config.keybindings.sequenceTimeoutMilliseconds
-                    )
-                    if !state.pendingKeySequence.isEmpty,
-                        let pendingTime = state.pendingKeySequenceTime,
-                        pendingTime.duration(to: state.clock.erasedNow()) > sequenceTimeout
-                    {
-                        state.pendingKeySequence = []
-                        state.pendingKeySequenceTime = nil
-                    }
-
-                    let candidate = state.pendingKeySequence + [stroke]
-                    switch resolver.resolveSequence(candidate, context: context) {
-                        case .command(let command):
-                            state.pendingKeySequence = []
-                            state.pendingKeySequenceTime = nil
-                            let seqLabel = candidate.map { KeyStrokeFormatter.label(for: $0) }
-                                .joined(
-                                    separator: " "
-                                )
-                            state.commandFeedback = "\(seqLabel) → \(command.rawValue)"
-                            state.commandFeedbackExpiry = state.clock.erasedNow()
-                                .advanced(
-                                    by: commandFeedbackDuration
-                                )
-                            return dispatchEditorAwareCommand(command, key: key, state: state, pipeline: pipeline)
-                        case .partial:
-                            state.pendingKeySequence = candidate
-                            state.pendingKeySequenceTime = state.clock.erasedNow()
-                            let seqLabel = candidate.map { KeyStrokeFormatter.label(for: $0) }
-                                .joined(
-                                    separator: " "
-                                )
-                            state.commandFeedback = "\(seqLabel)..."
-                            state.commandFeedbackExpiry = state.clock.erasedNow()
-                                .advanced(
-                                    by: commandFeedbackDuration
-                                )
-                            return true
-                        case .none:
-                            if !state.pendingKeySequence.isEmpty {
-                                state.pendingKeySequence = []
-                                state.pendingKeySequenceTime = nil
-                            }
-                    }
-                }
-
-                if let command = resolver.resolve(stroke, context: context, isRepeat: isRepeat) {
-                    // Throttle repeat events for navigation commands
-                    if isRepeat, command.isEditorNavigation || command.isTreeNavigation {
-                        let interval = state.config.editor.keyRepeatIntervalMilliseconds
-                        if interval > 0 {
-                            let now = state.clock.erasedNow()
-                            let threshold = Duration.milliseconds(interval)
-                            if let last = state.lastKeyRepeatProcessedAt,
-                                last.duration(to: now) < threshold
-                            {
-                                return true  // Skip this repeat, too soon
-                            }
-                            state.lastKeyRepeatProcessedAt = now
-                        }
-                    }
-                    if key.eventType == .press {
-                        state.lastKeyRepeatProcessedAt = nil
-                    }
-                    // Set command feedback
-                    let feedbackLabel = KeyStrokeFormatter.label(for: stroke)
-                    state.commandFeedback = "\(feedbackLabel) → \(command.rawValue)"
-                    state.commandFeedbackExpiry = state.clock.erasedNow().advanced(by: commandFeedbackDuration)
-                    return dispatchEditorAwareCommand(
-                        command,
-                        key: key,
-                        state: state,
-                        pipeline: pipeline
-                    )
-                }
-                // Shift+navigation: try resolving without shift so selection tracking can wrap it
-                if key.modifiers.contains(.shift) {
-                    let strippedStroke = KeyStroke(
-                        keyCode: stroke.keyCode,
-                        modifiers: stroke.modifiers.subtracting(.shift)
-                    )
-                    if let command = resolver.resolve(
-                        strippedStroke,
-                        context: context,
-                        isRepeat: isRepeat
-                    ),
-                        command.isEditorNavigation
-                    {
-                        return dispatchEditorAwareCommand(
-                            command,
-                            key: key,
-                            state: state,
-                            pipeline: pipeline
-                        )
-                    }
-                }
+            if key.eventType == .press || key.eventType == .repeat,
+                let handled = handleBoundKey(key, state: state, pipeline: pipeline)
+            {
+                return handled
             }
 
             // Fallback for overlay contexts: text insertion in prompts, eat input in context menus
@@ -175,6 +72,110 @@ public func handleEvent(event: InputEvent, state: EditorState, pipeline: RenderP
         default:
             return true
     }
+}
+
+/// A pressed or repeated key the keymap binds: a key sequence's step or end, a single key's command (repeats of a
+/// navigation command throttled), or a shifted navigation key resolved without its shift so selection tracking can
+/// wrap it. Nil when the keymap binds nothing to it, for the mode's own handling.
+@MainActor
+private func handleBoundKey(_ key: KeyEvent, state: EditorState, pipeline: RenderPipeline) -> Bool? {
+    let stroke = KeyStroke(from: key)
+    let context = KeyContext.from(state: state)
+    let isRepeat = key.eventType == .repeat
+    let resolver = KeymapResolver(config: state.config)
+
+    // Multi-key sequence handling (press only, not repeat)
+    if !isRepeat,
+        let handled = handleKeySequence(
+            stroke,
+            key: key,
+            resolver: resolver,
+            context: context,
+            state: state,
+            pipeline: pipeline
+        )
+    {
+        return handled
+    }
+
+    if let command = resolver.resolve(stroke, context: context, isRepeat: isRepeat) {
+        // Throttle repeat events for navigation commands
+        if isRepeat, command.isEditorNavigation || command.isTreeNavigation, tooSoonForRepeat(state: state) {
+            return true
+        }
+        if key.eventType == .press {
+            state.lastKeyRepeatProcessedAt = nil
+        }
+        showCommandFeedback("\(KeyStrokeFormatter.label(for: stroke)) → \(command.rawValue)", state: state)
+        return dispatchEditorAwareCommand(command, key: key, state: state, pipeline: pipeline)
+    }
+    // Shift+navigation: try resolving without shift so selection tracking can wrap it
+    if key.modifiers.contains(.shift) {
+        let unshifted = KeyStroke(keyCode: stroke.keyCode, modifiers: stroke.modifiers.subtracting(.shift))
+        if let command = resolver.resolve(unshifted, context: context, isRepeat: isRepeat), command.isEditorNavigation {
+            return dispatchEditorAwareCommand(command, key: key, state: state, pipeline: pipeline)
+        }
+    }
+    return nil
+}
+
+/// `stroke` added to the pending key sequence: a finished sequence runs its command, a prefix waits for more, and
+/// anything else clears the sequence and falls through (nil). A sequence left pending past the timeout starts over.
+@MainActor
+private func handleKeySequence(
+    _ stroke: KeyStroke,
+    key: KeyEvent,
+    resolver: KeymapResolver,
+    context: KeyContext,
+    state: EditorState,
+    pipeline: RenderPipeline
+) -> Bool? {
+    let sequenceTimeout = Duration.milliseconds(state.config.keybindings.sequenceTimeoutMilliseconds)
+    if !state.pendingKeySequence.isEmpty, let pendingTime = state.pendingKeySequenceTime,
+        pendingTime.duration(to: state.clock.erasedNow()) > sequenceTimeout
+    {
+        state.pendingKeySequence = []
+        state.pendingKeySequenceTime = nil
+    }
+    let candidate = state.pendingKeySequence + [stroke]
+    let label = candidate.map { KeyStrokeFormatter.label(for: $0) }.joined(separator: " ")
+    switch resolver.resolveSequence(candidate, context: context) {
+        case .command(let command):
+            state.pendingKeySequence = []
+            state.pendingKeySequenceTime = nil
+            showCommandFeedback("\(label) → \(command.rawValue)", state: state)
+            return dispatchEditorAwareCommand(command, key: key, state: state, pipeline: pipeline)
+        case .partial:
+            state.pendingKeySequence = candidate
+            state.pendingKeySequenceTime = state.clock.erasedNow()
+            showCommandFeedback("\(label)...", state: state)
+            return true
+        case .none:
+            state.pendingKeySequence = []
+            state.pendingKeySequenceTime = nil
+            return nil
+    }
+}
+
+/// Whether a navigation repeat arrives sooner than the configured repeat interval after the last one processed;
+/// records it as processed when not.
+@MainActor
+private func tooSoonForRepeat(state: EditorState) -> Bool {
+    let interval = state.config.editor.keyRepeatIntervalMilliseconds
+    guard interval > 0 else { return false }
+    let now = state.clock.erasedNow()
+    if let last = state.lastKeyRepeatProcessedAt, last.duration(to: now) < .milliseconds(interval) {
+        return true
+    }
+    state.lastKeyRepeatProcessedAt = now
+    return false
+}
+
+/// Shows `text` as command feedback for ``commandFeedbackDuration``.
+@MainActor
+private func showCommandFeedback(_ text: String, state: EditorState) {
+    state.commandFeedback = text
+    state.commandFeedbackExpiry = state.clock.erasedNow().advanced(by: commandFeedbackDuration)
 }
 
 @MainActor

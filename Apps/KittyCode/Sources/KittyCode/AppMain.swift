@@ -1,5 +1,3 @@
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length
 import AemiCore
 import AemiIO
 import AtelierProcess
@@ -65,158 +63,195 @@ struct KittyCodeEntry {
         TerminalLogger.fault(public: "kittycode crash log at \(path)")
     }
 
-    @MainActor static func runEditor(launchConfig: CLIArguments.LaunchConfig) async throws {
-        var config = loadConfig(launchConfig: launchConfig)
-        applyOverrides(from: launchConfig, to: &config)
+    /// The config file's watcher, when the file exists: it reloads after every save, another editor's atomic ones
+    /// included, applying the launch overrides again.
+    @MainActor static func watchConfig(
+        launchConfig: CLIArguments.LaunchConfig,
+        state: EditorState,
+        refreshSource: RenderRefreshSource,
+        taskProvider: any TaskProvider
+    ) async -> WatchedFileMonitor? {
+        let configURL = launchConfig.configPath.map { URL(fileURLWithPath: $0) } ?? KittyConfig.configURL
+        guard FileManager.default.fileExists(atPath: configURL.path) else { return nil }
+        let monitor = WatchedFileMonitor(path: configURL.path, watcher: FileWatcher(), taskProvider: taskProvider) {
+            var newConfig = KittyConfig.load(from: configURL)
+            applyOverrides(from: launchConfig, to: &newConfig)
+            state.applyConfig(newConfig)
+            refreshSource.invalidate()
+        }
+        await monitor.start()
+        return monitor
+    }
 
-        // Composition root: one task provider, one clock, one blocking-offload pool and the
-        // hardened process runner built on it for the whole process, threaded explicitly into
-        // every type below instead of letting each default separately.
+    /// The cursor at the launch's line and column, once the initial file has opened, scrolled to show it.
+    @MainActor static func placeInitialCursor(state: EditorState, launchConfig: CLIArguments.LaunchConfig) {
+        guard let line = launchConfig.initialLine else { return }
+        state.cursorRow = min(max(0, line - 1), max(0, state.fileLineCount - 1))
+        state.cursorCol = max(0, (launchConfig.initialColumn ?? 1) - 1)
+        state.scrollOffset = max(0, state.cursorRow - 10)
+    }
+
+    /// The process's shared services, built once at the composition root and threaded explicitly into every type that
+    /// needs one instead of letting each default separately.
+    @MainActor struct Services {
         let taskProvider: any TaskProvider = .default
         let clock: any Clock<Duration> = ContinuousClock()
         let offloadPool = BlockingOffloadPool(width: 4)
-        defer { offloadPool.shutdown() }
-        let processRunner = HardenedProcessRunner(pool: offloadPool, clock: clock)
-
-        let state = EditorState(
-            rootPath: launchConfig.rootPath,
-            config: config,
-            taskProvider: taskProvider,
-            clock: clock,
-            searchPool: offloadPool
-        )
-        state.readOnly = launchConfig.readOnly
-
-        await state.loadInitialTree()
+        let processRunner: HardenedProcessRunner
         let refreshSource = RenderRefreshSource()
-        state.renderRefreshSource = refreshSource
-        let renderClock = RenderClock()
-        state.renderClock = renderClock
 
-        if config.git.enabled,
-            let repositoryRoot = await GitStatusProvider.repositoryRoot(
-                for: launchConfig.rootPath,
-                runner: processRunner
-            )
-        {
-            let gitProvider = GitStatusProvider(rootPath: repositoryRoot, runner: processRunner)
-            state.fileStatusProvider = gitProvider
-            state.gitLineDecorationProvider = gitProvider
-            state.processRunner = processRunner
-            state.gitDecorationManager = GitDecorationManager(
-                workspace: state.workspace,
-                gitConfig: GitDecorationConfig(
-                    showGitStatus: config.git.enabled,
-                    showLineChanges: config.git.decorations.showLineChanges,
-                    lineChangeDebounceMilliseconds: config.git.decorations
-                        .lineChangeDebounceMilliseconds,
-                    maxLineDiffBytes: config.git.decorations.maxLineDiffBytes
-                ),
-                gitLineDecorationProvider: gitProvider,
-                invalidateRender: { [refreshSource] in refreshSource.invalidate() },
-                taskProvider: taskProvider,
-                clock: clock
-            )
+        init() {
+            processRunner = HardenedProcessRunner(pool: offloadPool, clock: clock)
         }
+    }
 
-        // Config file watcher: reloads after every save, another editor's atomic ones included.
-        let configURL =
-            launchConfig.configPath.map { URL(fileURLWithPath: $0) } ?? KittyConfig.configURL
-        let configPath = configURL.path
-        var configMonitor: WatchedFileMonitor?
-        if FileManager.default.fileExists(atPath: configPath) {
-            let monitor = WatchedFileMonitor(path: configPath, watcher: FileWatcher(), taskProvider: taskProvider) {
-                var newConfig = KittyConfig.load(from: configURL)
-                applyOverrides(from: launchConfig, to: &newConfig)
-                state.applyConfig(newConfig)
-                refreshSource.invalidate()
-            }
-            await monitor.start()
-            configMonitor = monitor
+    /// The services that run beside the editor, stopped together when it ends.
+    @MainActor struct BackgroundServices {
+        var fileWatcher: FileWatcherIntegration?
+        var autoSave: AutoSaveManager?
+        var gitRefresh: GitRefreshManager?
+
+        func stop(state: EditorState) {
+            autoSave?.stop()
+            gitRefresh?.stop()
+            state.gitDecorationManager?.stop()
+            state.shutdown()
+            fileWatcher?.stop()
         }
+    }
 
-        // File watcher
-        var fileWatcherIntegration: FileWatcherIntegration?
+    /// Git status and line decorations for the repository holding `rootPath`, when git is on and there is one.
+    @MainActor static func connectGit(state: EditorState, config: KittyConfig, rootPath: String, services: Services)
+        async
+    {
+        guard config.git.enabled,
+            let repositoryRoot = await GitStatusProvider.repositoryRoot(for: rootPath, runner: services.processRunner)
+        else { return }
+        let gitProvider = GitStatusProvider(rootPath: repositoryRoot, runner: services.processRunner)
+        state.fileStatusProvider = gitProvider
+        state.gitLineDecorationProvider = gitProvider
+        state.processRunner = services.processRunner
+        state.gitDecorationManager = GitDecorationManager(
+            workspace: state.workspace,
+            gitConfig: GitDecorationConfig(
+                showGitStatus: config.git.enabled,
+                showLineChanges: config.git.decorations.showLineChanges,
+                lineChangeDebounceMilliseconds: config.git.decorations.lineChangeDebounceMilliseconds,
+                maxLineDiffBytes: config.git.decorations.maxLineDiffBytes
+            ),
+            gitLineDecorationProvider: gitProvider,
+            invalidateRender: { [refreshSource = services.refreshSource] in refreshSource.invalidate() },
+            taskProvider: services.taskProvider,
+            clock: services.clock
+        )
+    }
+
+    /// Starts the file watcher, auto-save (not in read-only mode) and git refresh, as the config asks.
+    @MainActor static func startBackground(
+        state: EditorState,
+        config: KittyConfig,
+        readOnly: Bool,
+        services: Services
+    ) -> BackgroundServices {
+        var background = BackgroundServices()
+        let (pool, refreshSource) = (services.offloadPool, services.refreshSource)
         if config.fileWatcherEnabled {
-            let watcher = FileWatcher()
             let integration = FileWatcherIntegration(
-                watcher: watcher,
+                watcher: FileWatcher(),
                 workspace: state.workspace,
                 delegate: state,
-                offloadFileRead: { read in try await offloadPool.run(read) },
-                taskProvider: taskProvider
+                offloadFileRead: { read in try await pool.run(read) },
+                taskProvider: services.taskProvider
             )
             integration.start()
             state.fileWatcherIntegration = integration
-            fileWatcherIntegration = integration
+            background.fileWatcher = integration
         }
-
-        // Auto-save (disabled in read-only mode)
-        var autoSaveManager: AutoSaveManager?
-        if config.autoSave.enabled && !launchConfig.readOnly {
+        if config.autoSave.enabled && !readOnly {
             let manager = AutoSaveManager(
                 workspace: state.workspace,
-                fileWatcherIntegration: fileWatcherIntegration,
+                fileWatcherIntegration: background.fileWatcher,
                 autoSaveInterval: config.autoSave.interval,
                 saveActiveBuffer: { [weak state] in state?.writeBufferToDisk() },
-                offloadDiskWrite: { write in try await offloadPool.run(write) },
+                offloadDiskWrite: { write in try await pool.run(write) },
                 reportFailure: { [weak state] message in
                     state?.statusMessage = message
                     refreshSource.invalidate()
                 },
-                taskProvider: taskProvider,
-                clock: clock
+                taskProvider: services.taskProvider,
+                clock: services.clock
             )
             manager.start()
-            autoSaveManager = manager
+            background.autoSave = manager
         }
-
-        // Git refresh
-        var gitRefreshManager: GitRefreshManager?
         if config.git.enabled, state.fileStatusProvider != nil {
             let manager = GitRefreshManager(
                 fileStatusProvider: state.fileStatusProvider,
                 gitDecorationManager: state.gitDecorationManager,
                 refreshInterval: config.git.refreshInterval,
-                invalidateRender: { [refreshSource] in refreshSource.invalidate() },
-                taskProvider: taskProvider,
-                clock: clock
+                invalidateRender: { refreshSource.invalidate() },
+                taskProvider: services.taskProvider,
+                clock: services.clock
             )
             manager.refreshNow()
             manager.start()
-            gitRefreshManager = manager
+            background.gitRefresh = manager
         }
+        return background
+    }
+
+    @MainActor static func runEditor(launchConfig: CLIArguments.LaunchConfig) async throws {
+        var config = loadConfig(launchConfig: launchConfig)
+        applyOverrides(from: launchConfig, to: &config)
+
+        let services = Services()
+        defer { services.offloadPool.shutdown() }
+        let refreshSource = services.refreshSource
+
+        let state = EditorState(
+            rootPath: launchConfig.rootPath,
+            config: config,
+            taskProvider: services.taskProvider,
+            clock: services.clock,
+            searchPool: services.offloadPool
+        )
+        state.readOnly = launchConfig.readOnly
+
+        await state.loadInitialTree()
+        state.renderRefreshSource = refreshSource
+        let renderClock = RenderClock()
+        state.renderClock = renderClock
+
+        await connectGit(state: state, config: config, rootPath: launchConfig.rootPath, services: services)
+        let configMonitor = await watchConfig(
+            launchConfig: launchConfig,
+            state: state,
+            refreshSource: refreshSource,
+            taskProvider: services.taskProvider
+        )
+        let background = startBackground(
+            state: state,
+            config: config,
+            readOnly: launchConfig.readOnly,
+            services: services
+        )
 
         // Open initial file if specified
         if let filePath = launchConfig.initialFile {
-            let fileName = URL(fileURLWithPath: filePath).lastPathComponent
-            state.openFilePath(filePath, name: fileName)
+            state.openFilePath(filePath, name: URL(fileURLWithPath: filePath).lastPathComponent)
         }
 
         let connection = POSIXTerminalConnection()
-        let runtime = ApplicationRuntime(connection: connection, taskProvider: taskProvider)
+        let runtime = ApplicationRuntime(connection: connection, taskProvider: services.taskProvider)
         state.terminalWriter = { bytes in
             try? connection.write(Array(Data(bytes)))
         }
 
-        // Position cursor after initial file opens (handled in event loop via render)
-        if let line = launchConfig.initialLine {
-            let targetRow = max(0, line - 1)
-            let targetCol = max(0, (launchConfig.initialColumn ?? 1) - 1)
-            state.cursorRow = min(targetRow, max(0, state.fileLineCount - 1))
-            state.cursorCol = targetCol
-            state.scrollOffset = max(0, state.cursorRow - 10)
-        }
+        placeInitialCursor(state: state, launchConfig: launchConfig)
 
         // Cleanup runs even when `runtime.run` throws; `configMonitor.stop()` is awaited below, as a `defer` can't
         // suspend.
-        defer {
-            autoSaveManager?.stop()
-            gitRefreshManager?.stop()
-            state.gitDecorationManager?.stop()
-            state.shutdown()
-            fileWatcherIntegration?.stop()
-        }
+        defer { background.stop(state: state) }
 
         do {
             try await runtime.run(
@@ -224,11 +259,7 @@ struct KittyCodeEntry {
                     renderFrame(pipeline: pipeline, state: state)
                 },
                 onEvent: { event, pipeline in
-                    let shouldContinue = handleEvent(
-                        event: event,
-                        state: state,
-                        pipeline: pipeline
-                    )
+                    let shouldContinue = handleEvent(event: event, state: state, pipeline: pipeline)
                     if shouldContinue {
                         renderFrame(pipeline: pipeline, state: state)
                     }
@@ -249,11 +280,6 @@ struct KittyCodeEntry {
             await configMonitor?.stop()
             throw error
         }
-
-        // Suppress unused variable warnings
-        _ = autoSaveManager
-        _ = gitRefreshManager
-        _ = fileWatcherIntegration
     }
 
     // MARK: - Private helpers

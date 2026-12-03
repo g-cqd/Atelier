@@ -1,5 +1,3 @@
-// Predates the size and complexity gates; reviewed opt-out tracked in g-cqd/Atelier#1.
-// swiftlint:disable function_body_length
 import AtelierTheme
 import Foundation
 import KittySyntax
@@ -9,9 +7,6 @@ import TerminalKitCodecs
 extension EditorState {
     public static func makeColorScheme(config: KittyConfig) -> ColorScheme {
         let theme = config.theme
-        let whitespaceDefault = ColorRGB(r: 0x48, g: 0x4f, b: 0x58)
-        let scrollTrack = Style(fg: .rgb(r: 60, g: 60, b: 60), dim: true)
-        let scrollThumb = Style(fg: .rgb(r: 140, g: 140, b: 140), dim: true)
         let cursorLineStyle =
             if config.editor.highlightCurrentLine {
                 Style(
@@ -29,36 +24,11 @@ extension EditorState {
             lineNumber: Style(fg: theme.lineNumberForeground.color),
             editorText: Style(fg: theme.editorForeground.color),
             editorCursorLine: cursorLineStyle,
-            gitModifiedLine: makeGitLineOverlay(
-                foreground: theme.gitModifiedLineForeground
-                    ?? ColorOverlayConfig(color: theme.gitModifiedForeground, alpha: 0.45),
-                background: theme.gitModifiedLineBackground
-                    ?? ColorOverlayConfig(color: theme.gitModifiedForeground, alpha: 0.18)
-            ),
-            gitAddedLine: makeGitLineOverlay(
-                foreground: theme.gitAddedLineForeground
-                    ?? ColorOverlayConfig(color: theme.gitAddedForeground, alpha: 0.45),
-                background: theme.gitAddedLineBackground
-                    ?? ColorOverlayConfig(color: theme.gitAddedForeground, alpha: 0.18)
-            ),
-            gitUntrackedLine: makeGitLineOverlay(
-                foreground: theme.gitUntrackedLineForeground
-                    ?? ColorOverlayConfig(color: theme.gitUntrackedForeground, alpha: 0.45),
-                background: theme.gitUntrackedLineBackground
-                    ?? ColorOverlayConfig(color: theme.gitUntrackedForeground, alpha: 0.18)
-            ),
-            gitDeletedLine: makeGitLineOverlay(
-                foreground: theme.gitDeletedLineForeground
-                    ?? ColorOverlayConfig(color: theme.gitDeletedForeground, alpha: 0.45),
-                background: theme.gitDeletedLineBackground
-                    ?? ColorOverlayConfig(color: theme.gitDeletedForeground, alpha: 0.18)
-            ),
-            gitConflictedLine: makeGitLineOverlay(
-                foreground: theme.gitConflictedLineForeground
-                    ?? ColorOverlayConfig(color: theme.gitConflictedForeground, alpha: 0.45),
-                background: theme.gitConflictedLineBackground
-                    ?? ColorOverlayConfig(color: theme.gitConflictedForeground, alpha: 0.18)
-            ),
+            gitModifiedLine: theme.gitLine(.modified),
+            gitAddedLine: theme.gitLine(.added),
+            gitUntrackedLine: theme.gitLine(.untracked),
+            gitDeletedLine: theme.gitLine(.deleted),
+            gitConflictedLine: theme.gitLine(.conflicted),
             statusBar: Style(fg: theme.statusBarForeground.color),
             titleBar: Style(fg: theme.titleBarForeground.color),
             separator: Style(fg: theme.separatorForeground.color),
@@ -73,65 +43,34 @@ extension EditorState {
             gitUntracked: Style(fg: theme.gitUntrackedForeground.color, dim: true),
             gitDeleted: Style(fg: theme.gitDeletedForeground.color),
             gitConflicted: Style(fg: theme.gitConflictedForeground.color, bold: true),
-            whitespaceIndentation: Style(
-                fg: (theme.whitespaceIndentationForeground ?? whitespaceDefault).color,
-                dim: true
-            ),
-            whitespaceSpace: Style(
-                fg: (theme.whitespaceSpaceForeground ?? whitespaceDefault).color,
-                dim: true
-            ),
-            whitespaceLineBreak: Style(
-                fg: (theme.whitespaceLineBreakForeground ?? whitespaceDefault).color,
-                dim: true
-            ),
-            whitespaceUnexpected: Style(
-                fg: (theme.whitespaceUnexpectedForeground ?? ColorRGB(r: 0xff, g: 0x7b, b: 0x72))
-                    .color
-            ),
-            verticalScrollIndicator: VerticalScrollIndicatorStyle(
-                trackStyle: scrollTrack,
-                thumbStyle: scrollThumb,
-                trackCharacter: " ",
-                thumbCharacter: "\u{2593}"
-            ),
-            horizontalScrollIndicator: HorizontalScrollIndicatorStyle(
-                trackStyle: scrollTrack,
-                thumbStyle: scrollThumb,
-                trackCharacter: " ",
-                thumbCharacter: "\u{2501}"
-            ),
+            whitespaceIndentation: theme.whitespace(theme.whitespaceIndentationForeground),
+            whitespaceSpace: theme.whitespace(theme.whitespaceSpaceForeground),
+            whitespaceLineBreak: theme.whitespace(theme.whitespaceLineBreakForeground),
+            whitespaceUnexpected: theme.whitespaceUnexpected,
+            verticalScrollIndicator: Self.verticalScrollIndicator,
+            horizontalScrollIndicator: Self.horizontalScrollIndicator,
             emptyEditorMessage: Style(fg: .rgb(r: 100, g: 100, b: 100)),
-            selection: Style(
-                fg: theme.selectionForeground?.color ?? .default,
-                bg: (theme.selectionBackground ?? ColorRGB(r: 0x26, g: 0x4f, b: 0x78)).color
-            ),
-            searchMatch: Style(
-                fg: theme.searchMatchForeground?.color ?? .default,
-                bg: (theme.searchMatchBackground ?? ColorRGB(r: 0x3a, g: 0x3d, b: 0x41)).color
-            ),
-            activeSearchMatch: Style(
-                fg: theme.activeSearchMatchForeground?.color ?? .rgb(r: 0xff, g: 0xff, b: 0xff),
-                bg: (theme.activeSearchMatchBackground ?? ColorRGB(r: 0x61, g: 0x4f, b: 0x0e)).color,
-                bold: true
-            ),
-            commandFeedback: Style(
-                fg: theme.commandFeedbackForeground?.color ?? .rgb(r: 0x8b, g: 0x94, b: 0x9e),
-                bg: theme.commandFeedbackBackground?.color ?? .default,
-                dim: true
-            )
+            selection: theme.selection,
+            searchMatch: theme.searchMatch,
+            activeSearchMatch: theme.activeSearchMatch,
+            commandFeedback: theme.commandFeedback
         )
     }
 
-    private static func makeGitLineOverlay(
-        foreground: ColorOverlayConfig,
-        background: ColorOverlayConfig
-    ) -> TextStyleOverlay {
-        TextStyleOverlay(
-            foreground: ColorOverlay(color: foreground.color.color, alpha: foreground.alpha),
-            background: ColorOverlay(color: background.color.color, alpha: background.alpha)
-        )
-    }
+    private static let scrollTrack = Style(fg: .rgb(r: 60, g: 60, b: 60), dim: true)
+    private static let scrollThumb = Style(fg: .rgb(r: 140, g: 140, b: 140), dim: true)
+    private static let verticalScrollIndicator = VerticalScrollIndicatorStyle(
+        trackStyle: scrollTrack,
+        thumbStyle: scrollThumb,
+        trackCharacter: " ",
+        thumbCharacter: "\u{2593}"
+    )
+    private static let horizontalScrollIndicator = HorizontalScrollIndicatorStyle(
+        trackStyle: scrollTrack,
+        thumbStyle: scrollThumb,
+        trackCharacter: " ",
+        thumbCharacter: "\u{2501}"
+    )
 
     /// The syntax theme the config asks for beyond its own colours: the Xcode theme it names, else one derived
     /// from the terminal palette when `syntax.themeFromTerminal` is set and the palette has been answered.
@@ -188,5 +127,72 @@ extension ThemeColor {
     /// A theme colour from the terminal's 8-bit channels.
     init(_ color: ColorRGB) {
         self.init(byteRed: color.r, green: color.g, blue: color.b)
+    }
+}
+
+/// A git status a line can carry, for its overlay colours.
+enum GitLineColors {
+    case modified, added, untracked, deleted, conflicted
+}
+
+extension KittyConfig.Theme {
+    private static let whitespaceDefault = ColorRGB(r: 0x48, g: 0x4f, b: 0x58)
+
+    /// A git status line's overlay: the theme's own colours for it, else the status colour at 45% over the text and
+    /// 18% over the background.
+    func gitLine(_ kind: GitLineColors) -> TextStyleOverlay {
+        let (ownForeground, ownBackground, status) =
+            switch kind {
+                case .modified: (gitModifiedLineForeground, gitModifiedLineBackground, gitModifiedForeground)
+                case .added: (gitAddedLineForeground, gitAddedLineBackground, gitAddedForeground)
+                case .untracked: (gitUntrackedLineForeground, gitUntrackedLineBackground, gitUntrackedForeground)
+                case .deleted: (gitDeletedLineForeground, gitDeletedLineBackground, gitDeletedForeground)
+                case .conflicted: (gitConflictedLineForeground, gitConflictedLineBackground, gitConflictedForeground)
+            }
+        let foreground = ownForeground ?? ColorOverlayConfig(color: status, alpha: 0.45)
+        let background = ownBackground ?? ColorOverlayConfig(color: status, alpha: 0.18)
+        return TextStyleOverlay(
+            foreground: ColorOverlay(color: foreground.color.color, alpha: foreground.alpha),
+            background: ColorOverlay(color: background.color.color, alpha: background.alpha)
+        )
+    }
+
+    /// A visible whitespace mark: `color`, else the default grey, dimmed.
+    func whitespace(_ color: ColorRGB?) -> Style {
+        Style(fg: (color ?? Self.whitespaceDefault).color, dim: true)
+    }
+
+    var whitespaceUnexpected: Style {
+        Style(fg: (whitespaceUnexpectedForeground ?? ColorRGB(r: 0xff, g: 0x7b, b: 0x72)).color)
+    }
+
+    var selection: Style {
+        Style(
+            fg: selectionForeground?.color ?? .default,
+            bg: (selectionBackground ?? ColorRGB(r: 0x26, g: 0x4f, b: 0x78)).color
+        )
+    }
+
+    var searchMatch: Style {
+        Style(
+            fg: searchMatchForeground?.color ?? .default,
+            bg: (searchMatchBackground ?? ColorRGB(r: 0x3a, g: 0x3d, b: 0x41)).color
+        )
+    }
+
+    var activeSearchMatch: Style {
+        Style(
+            fg: activeSearchMatchForeground?.color ?? .rgb(r: 0xff, g: 0xff, b: 0xff),
+            bg: (activeSearchMatchBackground ?? ColorRGB(r: 0x61, g: 0x4f, b: 0x0e)).color,
+            bold: true
+        )
+    }
+
+    var commandFeedback: Style {
+        Style(
+            fg: commandFeedbackForeground?.color ?? .rgb(r: 0x8b, g: 0x94, b: 0x9e),
+            bg: commandFeedbackBackground?.color ?? .default,
+            dim: true
+        )
     }
 }
