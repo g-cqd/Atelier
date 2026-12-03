@@ -1,3 +1,4 @@
+internal import AemiColor
 import AtelierSyntaxModel
 
 /// The colours a terminal reports for its default foreground, default background and the sixteen ANSI slots,
@@ -27,13 +28,9 @@ public struct TerminalPalette: Sendable, Hashable {
 }
 
 extension ThemeColor {
-    /// Relative luminance in sRGB, 0 for black and 1 for white.
+    /// Relative luminance in sRGB, 0 for black and 1 for white (IEC 61966-2-1 / WCAG 2 via `AemiColor`).
     public var luminance: Double {
-        func linear(_ channel: Double) -> Double {
-            channel <= 0.04045
-                ? channel / 12.92 : ((channel + 0.055) / 1.055).squareRoot() * ((channel + 0.055) / 1.055)
-        }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        AemiColor.RGB(red: red, green: green, blue: blue).relativeLuminance
     }
 
     /// This colour mixed towards `other` by `amount` in 0...1, channel by channel.

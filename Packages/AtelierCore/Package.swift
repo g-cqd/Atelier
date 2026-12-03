@@ -44,14 +44,14 @@ let package = Package(
         .library(name: "AtelierDocComment", targets: ["AtelierDocComment"])
     ],
     dependencies: [
-        .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "c7be614883328f2027ebd3cc69ce10919b26ea02"),
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "1bd9267f1c39dc1cb8b40dd0dd5360d02c4c331b"),
+        .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "6e05694a6ed791e40a24f2e63396cebb590adaf2"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "d425abde4b44c571231c2b6552eda999e3d0ee93"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         // Pinned to the tip of AemiJSON's main (`JSON.withRawJSONBytes`, JSON5 escapes), which pins the same aemi
         // revision; the private mirror needs the g-cqd SSH credentials. Iterate locally with
         // `.package(path: "../../../AemiJSON")`.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "1734088e6a3e6c8ae3ad820ecb8b8d607936466d")
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "b165e4572ab19f16899885cc9b7293ccf5181b53")
     ],
     targets: [
         // The vocabulary highlighting is expressed in: languages, roles and tokens. The language, role and line token
@@ -240,7 +240,11 @@ let package = Package(
             swiftSettings: strict
         ),
         // Themes as values keyed by highlight role, with Xcode theme import; the apps bridge to their colour types.
-        .target(name: "AtelierTheme", dependencies: ["AtelierSyntaxModel"], swiftSettings: strict),
+        .target(
+            name: "AtelierTheme",
+            dependencies: ["AtelierSyntaxModel", .product(name: "AemiColor", package: "aemi")],
+            swiftSettings: strict
+        ),
         .testTarget(
             name: "AtelierThemeTests",
             dependencies: ["AtelierTheme", "AtelierSyntaxModel"],
