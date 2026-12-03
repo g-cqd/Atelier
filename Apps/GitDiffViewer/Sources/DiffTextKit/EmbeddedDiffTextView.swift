@@ -217,8 +217,10 @@ package struct EmbeddedDiffTextView: NSViewRepresentable {
 
     package func sizeThatFits(_ proposal: ProposedViewSize, nsView pane: DiffPaneView, context: Context) -> CGSize? {
         guard let layout, width > 0 else { return CGSize(width: 200, height: 0) }
-        prepare(layout, textWidth: max(width - pane.gutterView.thickness, 1))
-        return CGSize(width: proposal.width ?? width, height: layout.height)
+        let textWidth = max(width - pane.gutterView.thickness, 1)
+        prepare(layout, textWidth: textWidth)
+        let scroller = horizontalScrollerHeight(in: pane, layout: layout, textWidth: textWidth)
+        return CGSize(width: proposal.width ?? width, height: layout.height + scroller)
     }
 
     @MainActor

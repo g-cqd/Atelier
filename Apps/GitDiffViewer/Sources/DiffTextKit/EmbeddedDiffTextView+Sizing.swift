@@ -41,6 +41,19 @@ extension EmbeddedDiffTextView {
         pane.needsLayout = true
     }
 
+    /// The room the pane's sideways scroll bar takes below its text: none for an overlay scroller, which floats over the
+    /// text, or when the lines fit; a legacy one (scroll bars always shown, or no trackpad) sits under the clip view, so a
+    /// card only as tall as its rows would hide its last one behind it.
+    func horizontalScrollerHeight(in pane: DiffPaneView, layout: StaticTextLayout, textWidth: CGFloat) -> CGFloat {
+        guard let scrollView = pane.contentView as? NSScrollView, scrollView.hasHorizontalScroller,
+            scrollView.scrollerStyle == .legacy, layout.contentWidth > textWidth + 0.5
+        else { return 0 }
+        return NSScroller.scrollerWidth(
+            for: scrollView.horizontalScroller?.controlSize ?? .regular,
+            scrollerStyle: .legacy
+        )
+    }
+
     func prepare(_ layout: StaticTextLayout, textWidth: CGFloat) {
         if side == .unified {
             layout.layOut(mode: wrapMode, viewportWidth: textWidth)

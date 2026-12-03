@@ -41,8 +41,10 @@ struct CardPaneRowPlacementTests {
         )
     }
 
-    private static func file(lines count: Int) -> RenderedDiff {
-        let text = lines(count).joined(separator: "\n") + "\n"
+    /// A file of `count` lines; `wide`, each line too long for the card's pane, so its text scrolls sideways.
+    private static func file(lines count: Int, wide: Bool = false) -> RenderedDiff {
+        let tail = wide ? " " + String(repeating: "wide ", count: 60) : ""
+        let text = lines(count).map { $0 + tail }.joined(separator: "\n") + "\n"
         return DiffRenderer.render(oldText: text, newText: text, language: .plain)
     }
 
@@ -146,6 +148,22 @@ struct CardPaneRowPlacementTests {
 
         let after = sut.fragments()
         #expect(laidOut.allSatisfy { after[$0.key] === $0.value }, "rows laid out again")
+    }
+
+    @Test
+    func `with scroll bars that take room, a card wider than its pane shows its last line above its scroll bar`() throws
+    {
+        let text = try #require(Self.file(lines: 200, wide: true).unified)
+        let sut = CardInList(showing: Self.file(lines: 200, wide: true))
+        sut.useLegacyScrollers()
+        sut.scrollToEnd()
+
+        let last = text.rows.count - 1
+        let lastTop = try #require(
+            sut.shownRows(awaiting: last)[last],
+            "rows \(sut.shownRows().keys.sorted().suffix(3)), \(sut.geometry)"
+        )
+        #expect(abs(lastTop - (MeasuredRows(text).top(ofRow: last) + sut.inset)) < 0.5)
     }
 
     @Test
@@ -271,14 +289,27 @@ private final class CardInList {
     /// Shows a new render of the card, as the list does when a reveal or a reload renders it again.
     func show(_ rendered: RenderedDiff) {
         body.rootView = Self.pane(rendered, wrapMode: wrapMode)
+        remeasure()
+    }
+
+    /// Measured until the height holds: where nothing draws (a runner without a display) SwiftUI applies a new root
+    /// view a turn later, and the first measure is the old card's.
+    private func remeasure() {
         place()
-        // Where nothing draws (a runner without a display) SwiftUI applies the new root view a turn later, and the first
-        // measure is the old card's: measured again until the height holds.
         for _ in 0 ..< 10 {
             let measured = document.frame.height
             place()
             if document.frame.height == measured { break }
         }
+    }
+
+    /// Scroll bars that take room rather than float over the text, in the list and in the card, as on a Mac set to show
+    /// them always or with no trackpad (and on CI runners); the card is measured again with them.
+    func useLegacyScrollers() {
+        list.scrollerStyle = .legacy
+        for scrollView in Self.all(NSScrollView.self, in: body.view) { scrollView.scrollerStyle = .legacy }
+        body.rootView = body.rootView
+        remeasure()
     }
 
     func scroll(toCardY y: CGFloat) {
@@ -383,6 +414,10 @@ private final class CardInList {
         }
         window.contentView?.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
+    }
+
+    private static func all<View: NSView>(_ type: View.Type, in view: NSView) -> [View] {
+        (view as? View).map { [$0] } ?? [] + view.subviews.flatMap { all(type, in: $0) }
     }
 
     private static func first<View: NSView>(_ type: View.Type, in view: NSView) -> View? {
