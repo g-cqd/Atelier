@@ -161,7 +161,7 @@ struct CardPaneRowPlacementTests {
         let last = text.rows.count - 1
         let lastTop = try #require(
             sut.shownRows(awaiting: last)[last],
-            "card \(sut.cardHeight), measured \(MeasuredRows(text).top(ofRow: last)), rows \(sut.shownRows().keys.sorted().suffix(3))"
+            "measured \(MeasuredRows(text).top(ofRow: last)), rows \(sut.shownRows().keys.sorted().suffix(3)), \(sut.geometry)"
         )
         #expect(abs(lastTop - (MeasuredRows(text).top(ofRow: last) + sut.inset)) < 0.5)
         #expect(lastTop + text.lineHeight <= sut.cardHeight)
@@ -254,6 +254,15 @@ private final class CardInList {
     var textView: NSTextView? { Self.first(NSTextView.self, in: body.view) }
     private var gutter: DiffGutterView? { Self.first(DiffGutterView.self, in: body.view) }
     var cardHeight: CGFloat { body.view.frame.height }
+    /// Where the list, the card and its text stand, for a failure to say.
+    var geometry: String {
+        let viewport = textView?.textLayoutManager?.textViewportLayoutController.viewportBounds ?? .zero
+        return
+            "card top at the list's top \(visibleCardTop), clip \(list.contentView.bounds), document \(document.frame), "
+            + "card \(body.view.frame), "
+            + "text \(textView?.frame ?? .zero), visible \(textView?.visibleRect ?? .zero), viewport \(viewport), "
+            + "scroller \(list.scrollerStyle.rawValue)"
+    }
     /// The space above the card's first row.
     var inset: CGFloat { textView?.textContainerInset.height ?? .nan }
     /// The card's y at the list's top edge.
