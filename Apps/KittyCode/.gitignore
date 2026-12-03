@@ -1,4 +1,6 @@
 .build/
+# A symlink to a build cache elsewhere is no directory: `.build/` does not match it.
+.build
 .swiftpm/
 *.xcodeproj
 xcuserdata/
