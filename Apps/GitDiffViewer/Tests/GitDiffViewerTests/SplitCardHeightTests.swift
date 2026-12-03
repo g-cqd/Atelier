@@ -122,7 +122,12 @@ struct SplitCardHeightTests {
             .map {
                 host.sizeThatFits(in: CGSize(width: 360, height: $0)).height
             }
-        let expected = max(sut.old.height, sut.new.height)
+        // A pane whose lines scroll sideways adds a scroll bar that takes room (shown always, or no trackpad, as on CI
+        // runners) under its rows; an overlay one floats over them.
+        let scrollBar =
+            mode == .none && NSScroller.preferredScrollerStyle == .legacy
+            ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        let expected = max(sut.old.height, sut.new.height) + scrollBar
         #expect(expected.isFinite && expected > 0)
         #expect(heights == [expected, expected, expected])
         #expect(host.sizeThatFits(in: CGSize(width: 360, height: CGFloat.greatestFiniteMagnitude)).height == expected)
