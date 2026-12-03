@@ -236,28 +236,27 @@ public enum GitParsers {
 
     /// An ordinary changed entry, `1 XY sub mH mI mW hH hI path`; nil for a record that does not fit.
     private static func ordinaryEntry(_ rest: Substring) -> GitStatusEntry? {
-        // XY sub mH mI mW hH hI path
-        let fields = rest.split(separator: " ", maxSplits: 7, omittingEmptySubsequences: false)
-        guard fields.count == 8 else { return nil }
-        let xy = columns(fields[0])
-        return GitStatusEntry(
-            path: String(fields[7]),
-            status: ordinaryStatus(fields[0]),
-            isSubmodule: fields[1].first == "S",
-            indexStatus: xy.index,
-            worktreeStatus: xy.worktree
-        )
+        entry(rest, fields: 8) { ordinaryStatus($0) }
     }
 
     /// An unmerged entry, `u XY sub m1 m2 m3 mW h1 h2 h3 path`; nil for a record that does not fit.
     private static func unmergedEntry(_ rest: Substring) -> GitStatusEntry? {
-        // XY sub m1 m2 m3 mW h1 h2 h3 path
-        let fields = rest.split(separator: " ", maxSplits: 9, omittingEmptySubsequences: false)
-        guard fields.count == 10 else { return nil }
+        entry(rest, fields: 10) { _ in .conflicted }
+    }
+
+    /// An entry of `count` space-separated fields, `XY sub …` first and the path last (which may hold spaces); nil for a
+    /// record with fewer. `status` reads the XY field.
+    private static func entry(
+        _ rest: Substring,
+        fields count: Int,
+        status: (Substring) -> FileStatus
+    ) -> GitStatusEntry? {
+        let fields = rest.split(separator: " ", maxSplits: count - 1, omittingEmptySubsequences: false)
+        guard fields.count == count else { return nil }
         let xy = columns(fields[0])
         return GitStatusEntry(
-            path: String(fields[9]),
-            status: .conflicted,
+            path: String(fields[count - 1]),
+            status: status(fields[0]),
             isSubmodule: fields[1].first == "S",
             indexStatus: xy.index,
             worktreeStatus: xy.worktree

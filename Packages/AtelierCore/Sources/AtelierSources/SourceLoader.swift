@@ -373,6 +373,15 @@ public final class PatchCache: Sendable {
         public var byPath: [String: String]
         /// The mode the patch records for each path that has one.
         public var modes: [String: String] = [:]
+
+        /// Records `text` at `path`, with its mode, unless the path is missing or already recorded: the first file of a
+        /// patch to name a path keeps it.
+        mutating func record(_ path: String?, _ text: String?, mode: String?) {
+            guard let path, let text, byPath[path] == nil else { return }
+            ordered.append((path, text))
+            byPath[path] = text
+            modes[path] = mode
+        }
     }
 
     /// A parsed patch with its reconstructed sides.
@@ -391,16 +400,8 @@ public final class PatchCache: Sendable {
             var new = SideTexts(ordered: [], byPath: [:])
             for file in patch.files {
                 let texts = file.isBinary ? Self.binaryTexts(of: file) : file.reconstructedTexts
-                if let path = file.oldPath, let text = texts.old, old.byPath[path] == nil {
-                    old.ordered.append((path, text))
-                    old.byPath[path] = text
-                    old.modes[path] = file.oldMode
-                }
-                if let path = file.newPath, let text = texts.new, new.byPath[path] == nil {
-                    new.ordered.append((path, text))
-                    new.byPath[path] = text
-                    new.modes[path] = file.newMode
-                }
+                old.record(file.oldPath, texts.old, mode: file.oldMode)
+                new.record(file.newPath, texts.new, mode: file.newMode)
             }
             self.old = old
             self.new = new

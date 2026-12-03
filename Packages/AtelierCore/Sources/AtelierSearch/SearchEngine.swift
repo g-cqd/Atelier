@@ -55,28 +55,18 @@ func scanMatches(
                 // Checked per line: one pathological line, such as a multi-MB line with many hits, can stall the
                 // match loop, and a cancellation should land within a bounded number of lines.
                 if Task.isCancelled { return SearchScanResult(matches: matches, isComplete: false, didHitLimit: false) }
-                var searchStart = line.startIndex
-                // Columns carry forward from the previous match; measuring each from the line start is quadratic in
-                // a line with many hits.
-                var searchStartColumn = 0
-                while searchStart < line.endIndex,
-                    let range = line.range(
-                        of: text,
-                        options: options,
-                        range: searchStart ..< line.endIndex
-                    )
+                var columns = RegexMatcher.Columns(line)
+                while columns.resume < line.endIndex,
+                    let range = line.range(of: text, options: options, range: columns.resume ..< line.endIndex),
+                    let span = columns.of(range)
                 {
                     if Task.isCancelled {
                         return SearchScanResult(matches: matches, isComplete: false, didHitLimit: false)
                     }
-                    let colStart = searchStartColumn + line.distance(from: searchStart, to: range.lowerBound)
-                    let colEnd = colStart + line.distance(from: range.lowerBound, to: range.upperBound)
-                    matches.append(SearchMatch(row: row, colStart: colStart, colEnd: colEnd))
+                    matches.append(SearchMatch(row: row, colStart: span.start, colEnd: span.end))
                     if matches.count == maxMatches {
                         return SearchScanResult(matches: matches, isComplete: false, didHitLimit: true)
                     }
-                    searchStart = range.upperBound
-                    searchStartColumn = colEnd
                 }
             }
 
@@ -87,17 +77,11 @@ func scanMatches(
                 if Task.isCancelled || ContinuousClock.now >= deadline {
                     return SearchScanResult(matches: matches, isComplete: false, didHitLimit: false)
                 }
-                var cursor = line.startIndex
-                var cursorColumn = 0
+                var columns = RegexMatcher.Columns(line)
                 let finishedLine = RegexMatcher.enumerate(regex, in: line, deadline: deadline) { byteRange, _ in
-                    guard let range = RegexMatcher.stringRange(byteRange, in: line),
-                        range.lowerBound >= cursor
+                    guard let range = RegexMatcher.stringRange(byteRange, in: line), let span = columns.of(range)
                     else { return true }
-                    let colStart = cursorColumn + line.distance(from: cursor, to: range.lowerBound)
-                    let colEnd = colStart + line.distance(from: range.lowerBound, to: range.upperBound)
-                    matches.append(SearchMatch(row: row, colStart: colStart, colEnd: colEnd))
-                    cursor = range.upperBound
-                    cursorColumn = colEnd
+                    matches.append(SearchMatch(row: row, colStart: span.start, colEnd: span.end))
                     return matches.count < maxMatches
                 }
                 if !finishedLine || Task.isCancelled || ContinuousClock.now >= deadline {

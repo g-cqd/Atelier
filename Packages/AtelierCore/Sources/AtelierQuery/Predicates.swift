@@ -13,58 +13,26 @@ public enum Predicates: Sendable {
         captures: [QueryMatch.Capture],
         source: String
     ) -> Bool {
+        // The text of a capture, tested; a capture that matched nothing satisfies no text predicate.
+        func text(_ capture: String, _ test: (String) -> Bool) -> Bool {
+            captureText(capture, captures: captures, source: source).map(test) ?? false
+        }
+        // Two captures' texts, tested together; either missing satisfies nothing.
+        func texts(_ capture: String, _ other: String, _ test: (String, String) -> Bool) -> Bool {
+            guard let first = captureText(capture, captures: captures, source: source),
+                let second = captureText(other, captures: captures, source: source)
+            else { return false }
+            return test(first, second)
+        }
         switch predicate {
-            case .eq(let capture, let value):
-                guard let text = captureText(capture, captures: captures, source: source) else {
-                    return false
-                }
-                return text == value
-
-            case .notEq(let capture, let value):
-                guard let text = captureText(capture, captures: captures, source: source) else {
-                    return false
-                }
-                return text != value
-
-            case .eqCapture(let capture, let other):
-                guard let text = captureText(capture, captures: captures, source: source),
-                    let otherText = captureText(other, captures: captures, source: source)
-                else {
-                    return false
-                }
-                return text == otherText
-
-            case .notEqCapture(let capture, let other):
-                guard let text = captureText(capture, captures: captures, source: source),
-                    let otherText = captureText(other, captures: captures, source: source)
-                else {
-                    return false
-                }
-                return text != otherText
-
-            case .match(let capture, let pattern):
-                guard let text = captureText(capture, captures: captures, source: source) else {
-                    return false
-                }
-                return matchRegex(text: text, pattern: pattern)
-
-            case .notMatch(let capture, let pattern):
-                guard let text = captureText(capture, captures: captures, source: source) else {
-                    return false
-                }
-                return !matchRegex(text: text, pattern: pattern)
-
-            case .anyOf(let capture, let values):
-                guard let text = captureText(capture, captures: captures, source: source) else {
-                    return false
-                }
-                return values.contains(text)
-
-            case .contains(let capture, let value):
-                guard let text = captureText(capture, captures: captures, source: source) else {
-                    return false
-                }
-                return text.contains(value)
+            case .eq(let capture, let value): return text(capture) { $0 == value }
+            case .notEq(let capture, let value): return text(capture) { $0 != value }
+            case .eqCapture(let capture, let other): return texts(capture, other, ==)
+            case .notEqCapture(let capture, let other): return texts(capture, other, !=)
+            case .match(let capture, let pattern): return text(capture) { matchRegex(text: $0, pattern: pattern) }
+            case .notMatch(let capture, let pattern): return text(capture) { !matchRegex(text: $0, pattern: pattern) }
+            case .anyOf(let capture, let values): return text(capture) { values.contains($0) }
+            case .contains(let capture, let value): return text(capture) { $0.contains(value) }
 
             case .is(let capture, let property, let value):
                 return hasProperty(property, value: value, capture: capture, captures: captures)

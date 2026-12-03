@@ -100,19 +100,14 @@ private func replacements(
     var texts = [String?](repeating: nil, count: wanted.count)
     var next = 0
     // Columns are counted as `findMatches` counts them: in characters, skipping a match that splits one.
-    var cursor = line.startIndex
-    var cursorColumn = 0
+    var columns = RegexMatcher.Columns(line)
     RegexMatcher.enumerate(regex, in: line, deadline: deadline) { byteRange, found in
-        guard let range = RegexMatcher.stringRange(byteRange, in: line),
-            range.lowerBound >= cursor
-        else { return true }
-        let colStart = cursorColumn + line.distance(from: cursor, to: range.lowerBound)
-        let colEnd = colStart + line.distance(from: range.lowerBound, to: range.upperBound)
-        cursor = range.upperBound
-        cursorColumn = colEnd
-        while next < wanted.count, wanted[next].colStart < colStart { next += 1 }
-        while next < wanted.count, wanted[next].colStart == colStart {
-            if wanted[next].colEnd == colEnd {
+        guard let range = RegexMatcher.stringRange(byteRange, in: line), let span = columns.of(range) else {
+            return true
+        }
+        while next < wanted.count, wanted[next].colStart < span.start { next += 1 }
+        while next < wanted.count, wanted[next].colStart == span.start {
+            if wanted[next].colEnd == span.end {
                 texts[next] = expandReplacementTemplate(template, fullRange: byteRange, using: found, in: line)
             }
             next += 1

@@ -10,6 +10,33 @@ enum RegexMatcher {
     static let fileBudget: Duration = .milliseconds(500)
 
     /// Converts a UTF-8 byte range in `text` to a `Range<String.Index>` aligned to valid scalar boundaries.
+    /// Columns along one line, counted in characters as matches advance through it, from the previous match rather than the line
+    /// start (measuring each from the start is quadratic in a line with many hits). A match that starts before the previous one
+    /// ended has none.
+    struct Columns {
+        private let line: String
+        private var cursor: String.Index
+        private var column = 0
+
+        init(_ line: String) {
+            self.line = line
+            cursor = line.startIndex
+        }
+
+        /// Where the next match search starts: the end of the previous one.
+        var resume: String.Index { cursor }
+
+        /// The columns `range` spans, or nil when it starts before the previous match ended.
+        mutating func of(_ range: Range<String.Index>) -> (start: Int, end: Int)? {
+            guard range.lowerBound >= cursor else { return nil }
+            let start = column + line.distance(from: cursor, to: range.lowerBound)
+            let end = start + line.distance(from: range.lowerBound, to: range.upperBound)
+            cursor = range.upperBound
+            column = end
+            return (start, end)
+        }
+    }
+
     static func stringRange(_ byteRange: Range<Int>, in text: String) -> Range<String.Index>? {
         let utf8 = text.utf8
         guard byteRange.lowerBound >= 0, byteRange.upperBound <= utf8.count,
