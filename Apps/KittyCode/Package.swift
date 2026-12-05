@@ -31,13 +31,13 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Packages/AtelierCore"),
-        .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "1ef1c57badc9db9b79e12e07f741f3b575be8cb1"),
+        .package(url: "https://github.com/g-cqd/TerminalKit.git", revision: "3dc1332f352883f105ff8e754fd74fe36b453a84"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "c9d567f6784b644631f69ca8625b137dadc64e9d"),
-        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "c7c376106288d01695b93f6a948b8693efbf3b3a"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "5e703037a59e4cc3bb4c9fbe3da135092bb9e4e5"),
+        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "f3adf2ad7458c3219e24603424e1be877a02db61"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "9eb6718cca61363d93ecbaf577b1b349dfd68c59")
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "7c6557c35e9597ffeb47c23ca66054ca2d3fd1e7")
     ],
     targets: [
         // Layer 2d — File system browsing

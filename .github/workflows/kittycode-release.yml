@@ -38,7 +38,7 @@ jobs:
       # The package declares tools 6.4, which no hosted macOS image ships: setup-swift, pinned as in the rest of the
       # family, installs it through swiftly.
       - name: Setup · Install Swift 6.4.1
-        uses: g-cqd/swift-ci/setup-swift@5b1df26b36aab9a99d3e50966106cec0d073c125 # swift-ci 5b1df26
+        uses: g-cqd/swift-ci/setup-swift@abf9590af675cbc5f9ac7e1f7a85bb8729d6870a # swift-ci abf9590
         with:
           swift-version: "6.4.1"
 
