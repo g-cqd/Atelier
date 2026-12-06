@@ -139,7 +139,7 @@ struct GrammarTierTests {
         }
 
         #expect(try await Self.run(tier, Self.request("hello")).count == 1)
-        #expect(threadName.withLock { $0 }.hasPrefix("BlockingOffloadPool"))
+        #expect(threadName.withLock { $0 }.hasPrefix("OffloadPool"))
     }
 
     @Test
