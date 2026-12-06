@@ -24,13 +24,13 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Packages/AtelierCore"),
-        .package(url: "https://github.com/g-cqd/Aemi.git", revision: "716ab57e9e4693ff009487351f737a7d422c6660"),
-        .package(url: "https://github.com/g-cqd/AemiLegacy.git", revision: "2a6e0dfefd3674392cc717378b9f3c7ca66b109d"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.0"),
+        .package(url: "https://github.com/g-cqd/AemiLegacy.git", from: "0.1.0"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", revision: "cb67fc89c93e2897f8939c5c59a53aa07025f497"),
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.1.4"),
         // The CoreText renderer and its canvas, extracted from AtelierCore and hardened (AemiTextUI docs/design).
-        .package(url: "https://github.com/g-cqd/AemiTextUI.git", revision: "aebc2c6341367ee06f6fdc4a91fe81d41a12deee")
+        .package(url: "https://github.com/g-cqd/AemiTextUI.git", from: "0.1.0")
     ],
     targets: [
         // Re-exports the core diff, lexers and language vocabulary under the app's own module name.
