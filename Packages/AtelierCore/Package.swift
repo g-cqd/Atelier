@@ -44,15 +44,15 @@ let package = Package(
         .library(name: "AtelierDocComment", targets: ["AtelierDocComment"])
     ],
     dependencies: [
-        .package(url: "https://github.com/g-cqd/TerminalKit.git", from: "0.1.0"),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.0"),
-        .package(url: "https://github.com/g-cqd/AemiRegex.git", from: "0.1.0"),
+        .package(url: "https://github.com/g-cqd/TerminalKit.git", from: "0.1.1"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.5"),
+        .package(url: "https://github.com/g-cqd/AemiRegex.git", from: "0.1.1"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0"),
         .package(url: "https://github.com/swiftlang/swift-subprocess.git", from: "1.0.2"),
         // Pinned to the tip of AemiJSON's main (`JSON.withRawJSONBytes`, JSON5 escapes), which pins the same aemi
         // revision; the private mirror needs the g-cqd SSH credentials. Iterate locally with
         // `.package(path: "../../../AemiJSON")`.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.1.4")
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.5")
     ],
     targets: [
         // The vocabulary highlighting is expressed in: languages, roles and tokens. The language, role and line token
