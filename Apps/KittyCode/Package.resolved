@@ -56,11 +56,29 @@
       }
     },
     {
+      "identity" : "aemimermaid",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiMermaid.git",
+      "state" : {
+        "revision" : "35859ef7344bbd99fdffe931385a2f72ed11b2ea",
+        "version" : "0.1.0"
+      }
+    },
+    {
       "identity" : "aemiregex",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiRegex.git",
       "state" : {
         "revision" : "bbf13a5cfc84f5737e142071b6c9cd2b63c32279",
+        "version" : "0.1.0"
+      }
+    },
+    {
+      "identity" : "aemitextui",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/g-cqd/AemiTextUI.git",
+      "state" : {
+        "revision" : "aebc2c6341367ee06f6fdc4a91fe81d41a12deee",
         "version" : "0.1.0"
       }
     },

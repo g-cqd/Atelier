@@ -108,7 +108,6 @@ public struct TerminalSymbolTheme: Sendable {
         "xmark": 0x100184
     ]
 
-    // swiftlint:disable:next cyclomatic_complexity
     private static func symbolName(for role: Role) -> String? {
         switch role {
             case .project:
@@ -158,7 +157,6 @@ public struct TerminalSymbolTheme: Sendable {
         }
     }
 
-    // swiftlint:disable:next cyclomatic_complexity
     private static func fallbackText(for role: Role) -> String {
         switch role {
             case .project:
