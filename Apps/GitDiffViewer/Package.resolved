@@ -1,5 +1,5 @@
 {
-  "originHash" : "7044fab0ded598dba926c45a55ecb88488c023b0577c78f97b0cfee74a85cd5f",
+  "originHash" : "af9e7b55178a12c297263a4f8fc19dff8099da74daf11f99bc0e7ac18a63ec74",
   "pins" : [
     {
       "identity" : "aemi",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiLegacy.git",
       "state" : {
-        "revision" : "3985e2e230489b7302965a08e384a5bc1ffc1bc2",
-        "version" : "0.1.2"
+        "revision" : "53b45827f522f97b53b7d6316c000edf6a9562f7",
+        "version" : "0.1.3"
       }
     },
     {

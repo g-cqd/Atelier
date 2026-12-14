@@ -121,13 +121,14 @@ package struct DiffTextView: NSViewRepresentable {
     /// CoreText pane through the backend, which needs none of TextKit 2's own construction-time options. Both
     /// backends' `view` is a `DiffPaneView`, so the gutter and minimap wiring below stays one path.
     package func makeNSView(context: Context) -> DiffPaneView {
-        let coordinator = context.coordinator
+        let host = context.coordinator
+        let coordinator = host.coordinator
         let pane: any DiffTextPane =
             switch textBackend {
                 case .textKit2: TextKit2Pane(options: paneOptions, coordinator: coordinator)
                 case .coreText: DiffTextBackends.backend(for: .coreText).makePane(gutter: gutter)
             }
-        coordinator.pane = pane
+        host.pane = pane
         guard let paneView = pane.view as? DiffPaneView else {
             preconditionFailure("Every DiffTextBackend's pane view is a DiffPaneView")
         }
@@ -174,14 +175,15 @@ package struct DiffTextView: NSViewRepresentable {
     }
 
     package func updateNSView(_ paneView: DiffPaneView, context: Context) {
-        let coordinator = context.coordinator
+        let host = context.coordinator
+        let coordinator = host.coordinator
         paneView.gutterView.onGapDrag = onGapDrag
         paneView.gutterView.onChangeToggle = onChangeToggle
         paneView.gutterView.onDiagnosticClick = onDiagnosticClick
         paneView.gutterView.onScopeFold = onScopeFold
-        if let tk2Pane = coordinator.pane as? TextKit2Pane {
+        if let tk2Pane = host.pane as? TextKit2Pane {
             updateTextKit2(tk2Pane, paneView: paneView, coordinator: coordinator)
-        } else if let pane = coordinator.pane {
+        } else if let pane = host.pane {
             // Drawing only (text-renderer.md §5 M1): no split alignment, scroll requests aside.
             pane.setWrapping(WrapMode(wrapsLines: wrapsLines, column: wrapColumn))
             if coordinator.rendered?.id != rendered.id {
@@ -199,7 +201,7 @@ package struct DiffTextView: NSViewRepresentable {
 
     /// `updateNSView`, for a pane TextKit 2 built: every option `paneOptions` cannot carry after construction, and the
     /// memory-aware `show`, both still exact as before the seam construction (text-renderer.md §4.2).
-    private func updateTextKit2(_ tk2Pane: TextKit2Pane, paneView: DiffPaneView, coordinator: Coordinator) {
+    private func updateTextKit2(_ tk2Pane: TextKit2Pane, paneView: DiffPaneView, coordinator: DiffTextViewCoordinator) {
         guard let scrollView = paneView.scrollView else { return }
         coordinator.metrics.width = max(scrollView.contentView.bounds.width, coordinator.textView?.frame.width ?? 0)
         if coordinator.setWrapping(wrapsLines, column: wrapColumn, font: rendered.palette.font) {
@@ -247,8 +249,9 @@ package struct DiffTextView: NSViewRepresentable {
         }
     }
 
-    package static func dismantleNSView(_ paneView: DiffPaneView, coordinator: Coordinator) {
-        if coordinator.pane is TextKit2Pane {
+    package static func dismantleNSView(_ paneView: DiffPaneView, coordinator host: Coordinator) {
+        let coordinator = host.coordinator
+        if host.pane is TextKit2Pane {
             coordinator.rememberPosition()
             if let textView = coordinator.textView { coordinator.splitController?.unregister(textView: textView) }
             coordinator.hoverController.detach()
@@ -257,6 +260,7 @@ package struct DiffTextView: NSViewRepresentable {
             coordinator.usageObservation = nil
         }
         NotificationCenter.default.removeObserver(coordinator)
+        host.pane = nil
     }
 
     /// The safe area a pane beneath bars `underBars` tall that AppKit does not know of takes on top of its own.
@@ -279,8 +283,8 @@ package struct DiffTextView: NSViewRepresentable {
         if scrollView.horizontalScrollElasticity != elasticity { scrollView.horizontalScrollElasticity = elasticity }
     }
 
-    /// The coordinator, declared at file scope to keep this type under `type_body_length`.
-    package typealias Coordinator = DiffTextViewCoordinator
+    /// The representable host, declared at file scope to keep this type under `type_body_length`.
+    package typealias Coordinator = DiffTextViewHost
 
     /// This pane's place in ``scrollMemory``: its file, and which of the file's panes it is.
     var memoryKey: PaneScrollMemory.Key? {
@@ -292,6 +296,15 @@ package struct DiffTextView: NSViewRepresentable {
             }
         return scrollMemoryPath.map { PaneScrollMemory.Key(path: $0, pane: pane) }
     }
+}
+
+/// Owns both the active backend pane and its `DiffTextViewCoordinator` for the lifetime of one `DiffTextView`,
+/// keeping ownership strictly acyclic (`DiffTextViewHost -> TextKit2Pane -> DiffTextViewCoordinator`).
+@MainActor
+package final class DiffTextViewHost {
+    package let coordinator = DiffTextViewCoordinator()
+    /// The pane this window's view shows, whichever backend built it (text-renderer.md §4.2).
+    package var pane: (any DiffTextPane)?
 }
 
 @MainActor
@@ -308,9 +321,6 @@ package final class DiffTextViewCoordinator: NSObject {
     package weak var textView: NSTextView?
     package weak var gutterView: DiffGutterView?
     package weak var minimapView: MinimapView?
-    /// The pane this window's view shows, whichever backend built it (text-renderer.md §4.2); TextKit 2's own fields
-    /// below stay in step only while `pane` is a `TextKit2Pane`.
-    package var pane: (any DiffTextPane)?
     package var splitController: SplitPaneController?
     package var wrapsLines = true
     package var wrapColumn = 0
