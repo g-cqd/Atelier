@@ -1,13 +1,13 @@
 {
-  "originHash" : "927cbcd269e15bd2030903a98c43844e97975088efe406a659a93067081d47d5",
+  "originHash" : "3413d6c979f297cbe7df267d50d4c435e9ad6d67b513bb81d32e37f3d7b3663d",
   "pins" : [
     {
       "identity" : "aemi",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Aemi.git",
       "state" : {
-        "revision" : "2e293d38d929662576b33e9417c3f6729231ab5d",
-        "version" : "0.1.10"
+        "revision" : "8ff2d82f7f97bb59f37ef6d8741be44aa82f76a6",
+        "version" : "0.1.13"
       }
     },
     {
@@ -177,8 +177,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/TerminalKit.git",
       "state" : {
-        "revision" : "8b4883eceeb6bcb8a29472851895a4443adb56e1",
-        "version" : "0.1.2"
+        "revision" : "7af820f51582e9e9847e3001db798876c2c95019",
+        "version" : "0.1.3"
       }
     }
   ],
