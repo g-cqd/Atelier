@@ -100,8 +100,7 @@ private struct GitDiffExtensionScenes: AppExtensionScene {
         }
 
         PrimitiveAppExtensionScene(id: SunsetExtensionPointID.settingsSceneID) {
-            GitDiffEmbeddedSettingsView(runtime: runtime)
-                .frame(minWidth: 520, minHeight: 420)
+            GitDiffSettingsRootView(runtime: runtime, bridge: settingsBridge)
         } onConnection: { connection in
             settingsBridge.accept(connection: connection)
         }
@@ -109,18 +108,37 @@ private struct GitDiffExtensionScenes: AppExtensionScene {
 }
 
 @MainActor
+private struct GitDiffSettingsRootView: View {
+    let runtime: GitDiffHostRuntime
+    let bridge: SunsetExtensionBridge
+
+    var body: some View {
+        GitDiffEmbeddedSettingsView(runtime: runtime)
+            .frame(minWidth: 520, minHeight: 420)
+            .preferredColorScheme(bridge.theme.isDark ? .dark : .light)
+    }
+}
+
+@MainActor
 private struct GitDiffPaneRootView: View {
     let runtime: GitDiffHostRuntime
     let bridge: SunsetExtensionBridge
+    @State private var session: SunsetPaneSession
     @State private var resolvedDirectory: String?
+
+    init(runtime: GitDiffHostRuntime, bridge: SunsetExtensionBridge) {
+        self.runtime = runtime
+        self.bridge = bridge
+        _session = State(initialValue: bridge.claimSession())
+    }
 
     var body: some View {
         GitDiffEmbeddedPaneView(
             runtime: runtime,
-            state: bridge.state,
-            fallbackDirectory: resolvedDirectory ?? bridge.initialDirectory,
+            state: session.state,
+            fallbackDirectory: resolvedDirectory ?? session.initialDirectory,
             onTitleChange: { title, projectRoot in
-                bridge.updateMetadata(
+                session.updateMetadata(
                     SunsetPaneMetadata(
                         title: title.isEmpty ? "Git Diff" : title,
                         detail: projectRoot.map { URL(filePath: $0).lastPathComponent },
@@ -131,42 +149,45 @@ private struct GitDiffPaneRootView: View {
                 )
             },
             onPersistState: { newState in
-                bridge.persistState(newState)
+                session.persistState(newState)
             },
             onOpenFileInHost: { absolutePath in
-                Task { _ = await bridge.openFileInSunset(absolutePath, split: true) }
+                Task { _ = await session.openFileInSunset(absolutePath, split: true) }
             },
             onSendToAsk: { prompt, contextTitle, workingDir in
                 Task {
-                    _ = await bridge.send(
+                    _ = await session.send(
                         .sendToAsk(prompt: prompt, contextTitle: contextTitle, workingDirectory: workingDir)
                     )
                 }
             },
             onStatusChange: { text, symbol in
                 Task {
-                    _ = await bridge.send(
+                    _ = await session.send(
                         .updateStatusItem(text: text, symbol: symbol, tooltip: "Active Git Diff pane")
                     )
                 }
             }
         )
-        .preferredColorScheme(bridge.theme.isDark ? .dark : .light)
-        .task(id: bridge.sessionID) {
-            if bridge.state["repo"] == nil && bridge.state["directory"] == nil && bridge.initialDirectory == nil {
-                resolvedDirectory = await bridge.activeTerminalDirectory()
+        .preferredColorScheme(session.theme.isDark ? .dark : .light)
+        .task(id: session.sessionID) {
+            if session.state["repo"] == nil && session.state["directory"] == nil && session.initialDirectory == nil {
+                resolvedDirectory = await session.activeTerminalDirectory()
             }
         }
         .onAppear {
-            bridge.onCommand = { commandID, _ in
+            session.onCommand = { commandID, _ in
                 guard commandID == "open-active-repo" else { return }
                 Task { @MainActor in
-                    if let dir = await bridge.activeTerminalDirectory() {
+                    if let dir = await session.activeTerminalDirectory() {
                         resolvedDirectory = dir
-                        bridge.persistState(["repo": dir, "leftRef": "HEAD"])
+                        session.persistState(["repo": dir, "leftRef": "HEAD"])
                     }
                 }
             }
+        }
+        .onDisappear {
+            bridge.releaseSession(session)
         }
     }
 }
