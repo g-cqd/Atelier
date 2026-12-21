@@ -51,7 +51,7 @@ struct GitDiffSunsetExtension: SunsetPaneAppExtension {
         requestedScopes: [
             .uiPane, .uiSettings, .uiTheme, .uiDialogs, .storageOwn,
             .commandsRegister, .shortcutsRegister, .filesHandlers,
-            .terminalCwdRead, .workspaceManage, .askBridge
+            .terminalCwdRead, .workspaceManage, .statusItem, .askBridge
         ]
     )
 
@@ -132,6 +132,23 @@ private struct GitDiffPaneRootView: View {
             },
             onPersistState: { newState in
                 bridge.persistState(newState)
+            },
+            onOpenFileInHost: { absolutePath in
+                Task { _ = await bridge.openFileInSunset(absolutePath, split: true) }
+            },
+            onSendToAsk: { prompt, contextTitle, workingDir in
+                Task {
+                    _ = await bridge.send(
+                        .sendToAsk(prompt: prompt, contextTitle: contextTitle, workingDirectory: workingDir)
+                    )
+                }
+            },
+            onStatusChange: { text, symbol in
+                Task {
+                    _ = await bridge.send(
+                        .updateStatusItem(text: text, symbol: symbol, tooltip: "Active Git Diff pane")
+                    )
+                }
             }
         )
         .preferredColorScheme(bridge.theme.isDark ? .dark : .light)

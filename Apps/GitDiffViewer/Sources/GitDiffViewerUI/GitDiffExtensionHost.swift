@@ -26,6 +26,9 @@ public struct GitDiffEmbeddedPaneView: View {
     public let fallbackDirectory: String?
     public let onTitleChange: ((String, String?) -> Void)?
     public let onPersistState: (([String: String]) -> Void)?
+    public let onOpenFileInHost: ((String) -> Void)?
+    public let onSendToAsk: ((String, String?, String?) -> Void)?
+    public let onStatusChange: ((String?, String?) -> Void)?
 
     @State private var settings: ViewerSettings
     @State private var model: DiffViewerModel
@@ -38,13 +41,19 @@ public struct GitDiffEmbeddedPaneView: View {
         state: [String: String] = [:],
         fallbackDirectory: String? = nil,
         onTitleChange: ((String, String?) -> Void)? = nil,
-        onPersistState: (([String: String]) -> Void)? = nil
+        onPersistState: (([String: String]) -> Void)? = nil,
+        onOpenFileInHost: ((String) -> Void)? = nil,
+        onSendToAsk: ((String, String?, String?) -> Void)? = nil,
+        onStatusChange: ((String?, String?) -> Void)? = nil
     ) {
         self.runtime = runtime
         self.state = state
         self.fallbackDirectory = fallbackDirectory
         self.onTitleChange = onTitleChange
         self.onPersistState = onPersistState
+        self.onOpenFileInHost = onOpenFileInHost
+        self.onSendToAsk = onSendToAsk
+        self.onStatusChange = onStatusChange
         let windowSettings = ViewerSettings()
         _settings = State(initialValue: windowSettings)
         _model = State(
@@ -60,46 +69,100 @@ public struct GitDiffEmbeddedPaneView: View {
         Self.configuration(from: state, fallbackDirectory: fallbackDirectory)
     }
 
+    private var selectedAbsoluteFilePath: String? {
+        guard let rel = model.selectedPath, !rel.isEmpty else { return nil }
+        if rel.hasPrefix("/") { return rel }
+        return model.currentProjectRoot?.appending(path: rel).path
+    }
+
+    private var changedFileCount: Int {
+        Set(model.comparison.leftEntries.keys).union(model.comparison.rightEntries.keys).count
+    }
+
     public var body: some View {
         let services = runtime.services
-        ContentView(settings: settings, model: model)
-            .environment(\.diffTextBackend, textBackend)
-            .environment(services.repositoryTrust)
-            .repositoryTrustPrompt(services.repositoryTrust)
-            .onChange(of: model.windowTitle, initial: true) { _, title in
-                onTitleChange?(title, model.currentProjectRoot?.path)
+        VStack(spacing: 0) {
+            if onOpenFileInHost != nil || onSendToAsk != nil {
+                hostActionStrip
+                Divider()
             }
-            .onChange(of: model.currentProjectRoot, initial: true) { _, root in
-                guard let root else { return }
-                settings.adoptProject(ProjectIdentity(root: root))
-                onTitleChange?(model.windowTitle, root.path)
+            ContentView(settings: settings, model: model)
+        }
+        .environment(\.diffTextBackend, textBackend)
+        .environment(services.repositoryTrust)
+        .repositoryTrustPrompt(services.repositoryTrust)
+        .onChange(of: model.windowTitle, initial: true) { _, title in
+            onTitleChange?(title, model.currentProjectRoot?.path)
+        }
+        .onChange(of: model.currentProjectRoot, initial: true) { _, root in
+            guard let root else { return }
+            settings.adoptProject(ProjectIdentity(root: root))
+            onTitleChange?(model.windowTitle, root.path)
+            onStatusChange?("\(root.lastPathComponent) (\(changedFileCount))", "arrow.left.arrow.right.square")
+        }
+        .onChange(of: changedFileCount) { _, count in
+            let repoName = model.currentProjectRoot?.lastPathComponent ?? "Git Diff"
+            onStatusChange?("\(repoName) (\(count))", "arrow.left.arrow.right.square")
+        }
+        .onChange(of: model.currentConfiguration) { _, current in
+            guard let current else { return }
+            recents.record(current)
+            onPersistState?(Self.encodeState(current))
+        }
+        .onAppear {
+            guard !hasStarted else { return }
+            hasStarted = true
+            services.attachAll(to: model, settings: settings)
+            if let initial = resolvedConfiguration {
+                model.start(initial)
+                recents.record(initial)
             }
-            .onChange(of: model.currentConfiguration) { _, current in
-                guard let current else { return }
-                recents.record(current)
-                onPersistState?(Self.encodeState(current))
+        }
+        .onChange(of: resolvedConfiguration) { _, next in
+            guard hasStarted, let next else { return }
+            model.start(next)
+            recents.record(next)
+        }
+        .task {
+            model.hoverDocs?.sdkProvider = await services.sdkHoverProvider()
+        }
+    }
+
+    private var hostActionStrip: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.left.arrow.right.square")
+                .foregroundStyle(.secondary)
+            Text(model.currentProjectRoot?.lastPathComponent ?? "Git Diff")
+                .font(.caption.weight(.medium))
+            if changedFileCount > 0 {
+                Text("\(changedFileCount) changed")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .onAppear {
-                guard !hasStarted else { return }
-                hasStarted = true
-                model.attachDiagnostics(engine: services.diagnosticsEngine, settings: settings)
-                model.attachSideAnalysis(trust: services.repositoryTrust, runner: services.runner)
-                model.attachHoverDocs(lspRegistry: services.lspRegistry, trust: services.repositoryTrust)
-                model.attachGrammarColor(services.grammarColor)
-                model.attachFreshness()
-                if let initial = resolvedConfiguration {
-                    model.start(initial)
-                    recents.record(initial)
+            Spacer()
+            if let path = selectedAbsoluteFilePath, let onOpenFileInHost {
+                Button {
+                    onOpenFileInHost(path)
+                } label: {
+                    Label("Open in Split", systemImage: "rectangle.split.2x1")
                 }
+                .buttonStyle(.borderless)
+                .font(.caption)
             }
-            .onChange(of: resolvedConfiguration) { _, next in
-                guard hasStarted, let next else { return }
-                model.start(next)
-                recents.record(next)
+            if let onSendToAsk {
+                Button {
+                    let target = model.selectedPath ?? model.currentProjectRoot?.lastPathComponent ?? "repository"
+                    let prompt = "Review the Git diff for \(target) and flag any bugs, security issues, or regressions."
+                    onSendToAsk(prompt, "Git Diff: \(target)", model.currentProjectRoot?.path)
+                } label: {
+                    Label("Ask about Diff", systemImage: "sparkles")
+                }
+                .buttonStyle(.borderless)
+                .font(.caption)
             }
-            .task {
-                model.hoverDocs?.sdkProvider = await services.sdkHoverProvider()
-            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 
     package static func configuration(from state: [String: String], fallbackDirectory: String?) -> LaunchConfiguration?

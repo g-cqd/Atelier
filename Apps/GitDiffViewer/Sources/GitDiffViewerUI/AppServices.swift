@@ -135,6 +135,14 @@ package final class AppServices {
         }
     }
 
+    package func attachAll(to model: DiffViewerModel, settings: ViewerSettings) {
+        model.attachDiagnostics(engine: diagnosticsEngine, settings: settings)
+        model.attachSideAnalysis(trust: repositoryTrust, runner: runner)
+        model.attachHoverDocs(lspRegistry: lspRegistry, trust: repositoryTrust)
+        model.attachGrammarColor(grammarColor)
+        model.attachFreshness()
+    }
+
     package func sdkHoverProvider() async -> SDKDocumentationProvider? {
         await sdkHoverTier.provider()
     }

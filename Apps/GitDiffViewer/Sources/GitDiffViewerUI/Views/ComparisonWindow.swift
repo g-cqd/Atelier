@@ -72,11 +72,7 @@ struct ComparisonWindow: View {
             .onAppear {
                 guard !hasStarted else { return }
                 hasStarted = true
-                model.attachDiagnostics(engine: services.diagnosticsEngine, settings: settings)
-                model.attachSideAnalysis(trust: services.repositoryTrust, runner: services.runner)
-                model.attachHoverDocs(lspRegistry: services.lspRegistry, trust: services.repositoryTrust)
-                model.attachGrammarColor(services.grammarColor)
-                model.attachFreshness()
+                services.attachAll(to: model, settings: settings)
                 model.start(configuration)
                 recents.record(configuration)
                 dismissWindow(id: WindowID.welcome)
