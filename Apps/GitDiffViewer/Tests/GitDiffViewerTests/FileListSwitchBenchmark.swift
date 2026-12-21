@@ -13,7 +13,7 @@ import Testing
 @testable import DiffGit
 @testable import DiffRendering
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// Opening a file from the file list, and going back to the list by closing its tab (book PERF-10), in the window's
 /// whole content, toolbar and explorers included, laid out and drawn in a window that is never ordered in.

@@ -9,7 +9,7 @@ import Testing
 @testable import DiffComparison
 @testable import DiffRendering
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// The scrolling settings in the detail area as the window shows it, its tabs, file panes and card list included
 /// (book SET-09): each reaches the panes on screen at once, and with the scroll to the first change off, files open

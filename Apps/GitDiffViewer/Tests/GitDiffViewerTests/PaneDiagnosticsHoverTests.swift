@@ -5,7 +5,7 @@ import Testing
 
 @testable import DiffRendering
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// Hovering an underlined range shows that finding with the documentation, in one panel, in the single-file view and
 /// in the card list alike, since both resolve a hover through ``PaneDiagnostics`` (book HOVER-14).

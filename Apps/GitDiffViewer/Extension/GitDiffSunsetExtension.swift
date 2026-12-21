@@ -1,0 +1,143 @@
+import ExtensionFoundation
+import ExtensionKit
+import Foundation
+import GitDiffViewerUI
+import SunsetExtensionKit
+import SwiftUI
+
+/// ExtensionKit entry point exposing Atelier's `GitDiffViewer` as a native Sunset extension.
+///
+/// Provides two live scenes hosted inside Sunset:
+/// - `"pane"`: full interactive `GitDiffEmbeddedPaneView` (CoreText/TextKit 2 diff viewer, file explorer, LSP
+///   diagnostics, commit history) with state persistence and active terminal CWD discovery.
+/// - `"settings"`: `GitDiffEmbeddedSettingsView` embedded directly inside Sunset Settings ▸ Extensions ▸ Git Diff.
+@main
+struct GitDiffSunsetExtension: SunsetPaneAppExtension {
+    static let manifest = SunsetExtensionManifest(
+        id: "atelier.git-diff",
+        displayName: "Git Diff",
+        summary: "High-performance Git diff, commit review, and static-analysis viewer from Atelier.",
+        version: "1.0.0",
+        symbol: "arrow.left.arrow.right.square",
+        paneKinds: [
+            .init(
+                kind: "atelier.git-diff",
+                displayName: "Git Diff",
+                symbol: "arrow.left.arrow.right.square",
+                newTabTitle: "New Git Diff",
+                supportsDirectory: true
+            )
+        ],
+        hasSettings: true,
+        settingsKeywords: ["git", "diff", "patch", "intraline", "atelier", "diagnostics", "lsp"],
+        hasSidebar: false,
+        commands: [
+            .init(
+                id: "open-active-repo",
+                title: "Open Git Diff for Current Folder",
+                subtitle: "Inspect Git changes in the active terminal's repository",
+                symbol: "arrow.left.arrow.right.square",
+                defaultShortcut: "cmd+shift+g"
+            )
+        ],
+        fileHandlers: [
+            .init(paneKind: "atelier.git-diff", extensions: ["diff", "patch"], handlesDirectories: true)
+        ],
+        requestedScopes: [
+            .uiPane, .uiSettings, .uiTheme, .uiDialogs, .storageOwn,
+            .commandsRegister, .shortcutsRegister, .filesHandlers,
+            .terminalCwdRead, .workspaceManage, .askBridge
+        ]
+    )
+
+    @AppExtensionPoint.Bind
+    var extensionPoint: AppExtensionPoint {
+        #if SUNSET_DEV_HOST
+            AppExtensionPoint.Identifier(host: "studio.aemi.sunset.dev", name: "sunset-pane")
+        #else
+            AppExtensionPoint.Identifier(host: "studio.aemi.sunset", name: "sunset-pane")
+        #endif
+    }
+
+    @MainActor
+    private enum Shared {
+        static let runtime = GitDiffHostRuntime()
+        static let bridge = SunsetExtensionBridge(manifest: GitDiffSunsetExtension.manifest)
+    }
+
+    var configuration: AppExtensionSceneConfiguration {
+        MainActor.assumeIsolated {
+            AppExtensionSceneConfiguration(
+                GitDiffExtensionScenes(runtime: Shared.runtime, bridge: Shared.bridge),
+                configuration: SunsetManifestConfiguration(bridge: Shared.bridge)
+            )
+        }
+    }
+}
+
+private struct GitDiffExtensionScenes: AppExtensionScene {
+    let runtime: GitDiffHostRuntime
+    let bridge: SunsetExtensionBridge
+
+    @AppExtensionSceneBuilder
+    var body: some AppExtensionScene {
+        PrimitiveAppExtensionScene(id: SunsetExtensionPointID.paneSceneID) {
+            GitDiffPaneRootView(runtime: runtime, bridge: bridge)
+        } onConnection: { connection in
+            bridge.accept(connection: connection)
+        }
+
+        PrimitiveAppExtensionScene(id: SunsetExtensionPointID.settingsSceneID) {
+            GitDiffEmbeddedSettingsView(runtime: runtime)
+                .frame(minWidth: 520, minHeight: 420)
+        } onConnection: { connection in
+            bridge.accept(connection: connection)
+        }
+    }
+}
+
+@MainActor
+private struct GitDiffPaneRootView: View {
+    let runtime: GitDiffHostRuntime
+    let bridge: SunsetExtensionBridge
+    @State private var resolvedDirectory: String?
+
+    var body: some View {
+        GitDiffEmbeddedPaneView(
+            runtime: runtime,
+            state: bridge.state,
+            fallbackDirectory: resolvedDirectory ?? bridge.initialDirectory,
+            onTitleChange: { title, projectRoot in
+                bridge.updateMetadata(
+                    SunsetPaneMetadata(
+                        title: title.isEmpty ? "Git Diff" : title,
+                        detail: projectRoot.map { URL(filePath: $0).lastPathComponent },
+                        symbol: "arrow.left.arrow.right.square",
+                        searchTerms: ["git", "diff", title, projectRoot ?? ""].filter { !$0.isEmpty },
+                        activeDirectory: projectRoot
+                    )
+                )
+            },
+            onPersistState: { newState in
+                bridge.persistState(newState)
+            }
+        )
+        .preferredColorScheme(bridge.theme.isDark ? .dark : .light)
+        .task(id: bridge.sessionID) {
+            if bridge.state["repo"] == nil && bridge.state["directory"] == nil && bridge.initialDirectory == nil {
+                resolvedDirectory = await bridge.activeTerminalDirectory()
+            }
+        }
+        .onAppear {
+            bridge.onCommand = { commandID, _ in
+                guard commandID == "open-active-repo" else { return }
+                Task { @MainActor in
+                    if let dir = await bridge.activeTerminalDirectory() {
+                        resolvedDirectory = dir
+                        bridge.persistState(["repo": dir, "leftRef": "HEAD"])
+                    }
+                }
+            }
+        }
+    }
+}

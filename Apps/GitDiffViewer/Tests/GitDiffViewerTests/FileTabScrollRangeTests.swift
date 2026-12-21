@@ -9,7 +9,7 @@ import Testing
 @testable import DiffComparison
 @testable import DiffRendering
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// A file opened from the list, by a click into the temporary tab or by a double click into a pinned one, in the
 /// window's whole content, with the explorers above the detail area or in the sidebar, inline or side by side: a file

@@ -6,7 +6,7 @@ import Testing
 
 @testable import DiffComparison
 @testable import DiffGit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// Every card pane maps the model's findings to its rows through the comparison's file-index-to-path maps, on every
 /// findings change: the model builds those maps once per render target, not once per pane, so a change costs the card

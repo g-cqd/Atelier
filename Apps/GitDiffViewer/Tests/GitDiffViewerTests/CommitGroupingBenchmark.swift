@@ -5,7 +5,7 @@ import Foundation
 import Testing
 
 @testable import DiffComparison
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// The grouping by commit at its cap (GIT-06 step 10): 1,000 commits touching 10,000 rows of a comparison of 10,000
 /// changed files, grouped off the main actor, turned into the explorer's sections, and laid into the merged sidebar's

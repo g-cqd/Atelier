@@ -6,7 +6,7 @@ import SwiftUI
 import Testing
 
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// A click on a card pane's decorated line number opens that row's findings, as it does in the single-file view (book
 /// DUI-03).

@@ -6,7 +6,7 @@ import Testing
 @testable import DiffComparison
 @testable import DiffGit
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// In the card list, a file renamed without changes is its header alone: no seam, no pane, nothing to unfold (book
 /// DIFF-07, criterion 4).

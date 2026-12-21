@@ -7,7 +7,7 @@ import SwiftUI
 import Testing
 
 @testable import DiffComparison
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// The comparison window's toolbar holds the same items whatever the window shows (book WIN-02). Every comparison
 /// window shares one toolbar identifier, so AppKit mirrors an item inserted in one window into all the others; an

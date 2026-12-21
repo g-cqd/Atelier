@@ -9,7 +9,7 @@ import Testing
 @testable import DiffGit
 @testable import DiffRendering
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// A long card in the card list (book CARD-12, fix plan §9 rows 18 and 19): a scroll step with the list deep in the
 /// card, and a reveal there, a gap's handle dragged three rows, with the re-render it causes. The list is the app's

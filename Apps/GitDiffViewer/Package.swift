@@ -20,6 +20,7 @@ let package = Package(
     ],
     products: [
         .executable(name: "GitDiffViewer", targets: ["GitDiffViewer"]),
+        .library(name: "GitDiffViewerUI", targets: ["GitDiffViewerUI"]),
         .library(name: "DiffCore", targets: ["DiffCore"])
     ],
     dependencies: [
@@ -93,20 +94,32 @@ let package = Package(
             ],
             swiftSettings: strict
         ),
+        .target(
+            name: "GitDiffViewerUI",
+            dependencies: [
+                "DiffCore", "DiffComparison", "DiffGit", "DiffRendering", "DiffTextKit",
+                .product(name: "AtelierDiagnostics", package: "AtelierCore"),
+                .product(name: "AtelierLSP", package: "AtelierCore"),
+                .product(name: "AtelierProcess", package: "AtelierCore"),
+                .product(name: "AemiRuntime", package: "aemi"),
+                .product(name: "AemiJSON", package: "AemiJSON")
+            ],
+            // Views, coordinators and panels all live on the main actor.
+            swiftSettings: strict + [.defaultIsolation(MainActor.self)]
+        ),
         .executableTarget(
             name: "GitDiffViewer",
             dependencies: [
-                "DiffCore", "DiffComparison", "DiffGit", "DiffRendering", "DiffTextKit",
-                .product(name: "AemiJSON", package: "AemiJSON")
+                "GitDiffViewerUI", "DiffComparison",
+                .product(name: "AtelierProcess", package: "AtelierCore")
             ],
-            // Views, coordinators and panels all live on the main actor; nothing in the app target runs elsewhere.
             swiftSettings: strict + [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(
             name: "GitDiffViewerTests",
             dependencies: [
                 .product(name: "AemiIO", package: "aemi"),
-                "DiffComparison", "DiffGit", "DiffRendering", "DiffTextKit", "GitDiffViewer",
+                "DiffComparison", "DiffGit", "DiffRendering", "DiffTextKit", "GitDiffViewerUI",
                 .product(name: "AtelierDiagnostics", package: "AtelierCore"),
                 .product(name: "AtelierGrammar", package: "AtelierCore"),
                 .product(name: "AtelierGrammarCorpus", package: "AtelierCore"),

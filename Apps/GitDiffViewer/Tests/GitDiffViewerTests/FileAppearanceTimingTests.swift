@@ -7,7 +7,7 @@ import Testing
 @testable import DiffComparison
 @testable import DiffGit
 @testable import DiffRendering
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// The time to appearance ends when the detail area's panes first show the file, whichever layout shows it: the
 /// panes are new when the file opens, so their creation, not only a later update, reports it.

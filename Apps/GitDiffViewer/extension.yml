@@ -1,0 +1,49 @@
+name: GitDiffSunsetExtension
+options:
+  bundleIdPrefix: studio.aemi.atelier
+  deploymentTarget:
+    macOS: "26.1"
+  createIntermediateGroups: true
+packages:
+  GitDiffViewer:
+    path: .
+  Sunset:
+    path: ../../../Sunset
+settings:
+  base:
+    SWIFT_VERSION: 6.0
+    ARCHS: arm64
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: YES
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  GitDiffExtension:
+    type: extensionkit-extension
+    platform: macOS
+    sources:
+      - path: Extension
+    dependencies:
+      - package: GitDiffViewer
+        product: GitDiffViewerUI
+      - package: Sunset
+        product: SunsetExtensionKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: studio.aemi.atelier.git-diff-extension
+        PRODUCT_NAME: GitDiffExtension
+        INFOPLIST_KEY_CFBundleDisplayName: "Git Diff"
+        EX_ENABLE_EXTENSION_POINT_GENERATION: YES
+        SKIP_INSTALL: YES
+      configs:
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG SUNSET_DEV_HOST"
+schemes:
+  GitDiffExtension:
+    build:
+      targets:
+        GitDiffExtension: all
+    archive:
+      config: Release

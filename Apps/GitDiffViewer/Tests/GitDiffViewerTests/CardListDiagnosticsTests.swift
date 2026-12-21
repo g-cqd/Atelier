@@ -10,7 +10,7 @@ import Testing
 @testable import DiffComparison
 @testable import DiffGit
 @testable import DiffTextKit
-@testable import GitDiffViewer
+@testable import GitDiffViewerUI
 
 /// Each card pane of the card list, the default view, shows its own file's findings on their rows (book DIAG-03): the
 /// card's rows carry the comparison's file indexes, so a file's findings never land on another card, and a finding on
