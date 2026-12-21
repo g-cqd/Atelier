@@ -119,9 +119,12 @@ public struct GitDiffEmbeddedPaneView: View {
             }
         }
         .onChange(of: resolvedConfiguration) { _, next in
-            guard hasStarted, let next else { return }
+            guard hasStarted, let next, next != model.currentConfiguration else { return }
             model.start(next)
             recents.record(next)
+        }
+        .onDisappear {
+            onStatusChange?(nil, nil)
         }
         .task {
             model.hoverDocs?.sdkProvider = await services.sdkHoverProvider()
