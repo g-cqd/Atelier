@@ -102,7 +102,7 @@ public struct GitDiffEmbeddedPaneView: View {
             }
     }
 
-    private static func configuration(from state: [String: String], fallbackDirectory: String?) -> LaunchConfiguration?
+    package static func configuration(from state: [String: String], fallbackDirectory: String?) -> LaunchConfiguration?
     {
         if let patch = state["patch"], !patch.isEmpty {
             return .patch(URL(filePath: patch))
@@ -119,7 +119,7 @@ public struct GitDiffEmbeddedPaneView: View {
         )
     }
 
-    private static func encodeState(_ configuration: LaunchConfiguration) -> [String: String] {
+    package static func encodeState(_ configuration: LaunchConfiguration) -> [String: String] {
         switch configuration {
             case .repository(let url, let leftRef, let rightRef):
                 var state: [String: String] = ["repo": url.path, "leftRef": leftRef]
