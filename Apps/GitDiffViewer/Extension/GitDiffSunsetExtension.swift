@@ -62,14 +62,20 @@ struct GitDiffSunsetExtension: SunsetPaneAppExtension {
     @MainActor
     private enum Shared {
         static let runtime = GitDiffHostRuntime()
-        static let bridge = SunsetExtensionBridge(manifest: GitDiffSunsetExtension.manifest)
+        static let manifestBridge = SunsetExtensionBridge(manifest: GitDiffSunsetExtension.manifest)
+        static let paneBridge = SunsetExtensionBridge(manifest: GitDiffSunsetExtension.manifest)
+        static let settingsBridge = SunsetExtensionBridge(manifest: GitDiffSunsetExtension.manifest)
     }
 
     var configuration: AppExtensionSceneConfiguration {
         MainActor.assumeIsolated {
             AppExtensionSceneConfiguration(
-                GitDiffExtensionScenes(runtime: Shared.runtime, bridge: Shared.bridge),
-                configuration: SunsetManifestConfiguration(bridge: Shared.bridge)
+                GitDiffExtensionScenes(
+                    runtime: Shared.runtime,
+                    paneBridge: Shared.paneBridge,
+                    settingsBridge: Shared.settingsBridge
+                ),
+                configuration: SunsetManifestConfiguration(bridge: Shared.manifestBridge)
             )
         }
     }
@@ -77,21 +83,22 @@ struct GitDiffSunsetExtension: SunsetPaneAppExtension {
 
 private struct GitDiffExtensionScenes: AppExtensionScene {
     let runtime: GitDiffHostRuntime
-    let bridge: SunsetExtensionBridge
+    let paneBridge: SunsetExtensionBridge
+    let settingsBridge: SunsetExtensionBridge
 
     @AppExtensionSceneBuilder
     var body: some AppExtensionScene {
         PrimitiveAppExtensionScene(id: SunsetExtensionPointID.paneSceneID) {
-            GitDiffPaneRootView(runtime: runtime, bridge: bridge)
+            GitDiffPaneRootView(runtime: runtime, bridge: paneBridge)
         } onConnection: { connection in
-            bridge.accept(connection: connection)
+            paneBridge.accept(connection: connection)
         }
 
         PrimitiveAppExtensionScene(id: SunsetExtensionPointID.settingsSceneID) {
             GitDiffEmbeddedSettingsView(runtime: runtime)
                 .frame(minWidth: 520, minHeight: 420)
         } onConnection: { connection in
-            bridge.accept(connection: connection)
+            settingsBridge.accept(connection: connection)
         }
     }
 }
