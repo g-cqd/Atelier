@@ -1,5 +1,5 @@
 {
-  "originHash" : "3413d6c979f297cbe7df267d50d4c435e9ad6d67b513bb81d32e37f3d7b3663d",
+  "originHash" : "f060fcc6568b19d6619613bb9fbd531b946c81fb900b512f7d598ca4876f2630",
   "pins" : [
     {
       "identity" : "aemi",
@@ -177,8 +177,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/TerminalKit.git",
       "state" : {
-        "revision" : "7af820f51582e9e9847e3001db798876c2c95019",
-        "version" : "0.1.3"
+        "revision" : "12d12422d1c80b197735e6e2758d9f26aad9c808",
+        "version" : "0.1.4"
       }
     }
   ],

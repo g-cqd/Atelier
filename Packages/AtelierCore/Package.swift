@@ -44,7 +44,7 @@ let package = Package(
         .library(name: "AtelierDocComment", targets: ["AtelierDocComment"])
     ],
     dependencies: [
-        .package(url: "https://github.com/g-cqd/TerminalKit.git", from: "0.1.3"),
+        .package(url: "https://github.com/g-cqd/TerminalKit.git", from: "0.1.4"),
         .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.13"),
         .package(url: "https://github.com/g-cqd/AemiRegex.git", from: "0.1.2"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", from: "604.0.0"),
