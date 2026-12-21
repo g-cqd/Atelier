@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHMMML.git",
       "state" : {
-        "revision" : "61e99b6b5cb7a7ccca02e557d3d015e7d86d525f",
-        "version" : "0.1.3"
+        "revision" : "3312d8930eb7b71b70e26e66186e00bd1c60a173",
+        "version" : "0.1.6"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiHTML.git",
       "state" : {
-        "revision" : "a11d6db508895a61f390e82591eec3b47a5c7c04",
-        "version" : "0.1.4"
+        "revision" : "e6d9a8a8052d7d6b3246ce4539a457f646ca7877",
+        "version" : "0.1.5"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiJSON.git",
       "state" : {
-        "revision" : "eaa5f84bbc610addd7c06d1267032c00f32e3674",
-        "version" : "0.2.9"
+        "revision" : "c95347f80e6c9c11d11e7e6968ca6dd9f0b97149",
+        "version" : "0.2.11"
       }
     },
     {
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/AemiMarkdown.git",
       "state" : {
-        "revision" : "5057cfdca5e3ae3e887848190f78f784481652b7",
-        "version" : "0.1.2"
+        "revision" : "fe4e855433603c3a304d602e7da39fbccf237801",
+        "version" : "0.2.0"
       }
     },
     {
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/Contracts.git",
       "state" : {
-        "revision" : "57d69b55ef2a5858f6d96f164831e82731cd8975",
-        "version" : "0.1.1"
+        "revision" : "8c59e90a7572a20366a5f74de52eee77716fc737",
+        "version" : "0.2.8"
       }
     },
     {
@@ -168,8 +168,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/g-cqd/TerminalKit.git",
       "state" : {
-        "revision" : "12d12422d1c80b197735e6e2758d9f26aad9c808",
-        "version" : "0.1.4"
+        "revision" : "59471812f1a13cc2bec34a2e4e65e5b31791c997",
+        "version" : "0.1.5"
       }
     }
   ],
