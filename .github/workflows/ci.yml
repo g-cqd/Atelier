@@ -53,7 +53,7 @@ jobs:
     name: AtelierCore
     needs: changes
     if: ${{ needs.changes.outputs.core == 'true' || contains(fromJSON('["schedule", "workflow_dispatch", "merge_group"]'), github.event_name) }}
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@83acce2bfecbdc98a5265272a453ebb542af4ad2 # v0.1.11
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@65a012cbbe2c991628e7dfa71065c73631b6358f # v0.2.1
     permissions:
       contents: read
       actions: write # a save prunes the caches it replaces
@@ -64,7 +64,7 @@ jobs:
     name: GitDiffViewer
     needs: changes
     if: ${{ needs.changes.outputs.gitdiffviewer == 'true' || contains(fromJSON('["schedule", "workflow_dispatch", "merge_group"]'), github.event_name) }}
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@83acce2bfecbdc98a5265272a453ebb542af4ad2 # v0.1.11
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@65a012cbbe2c991628e7dfa71065c73631b6358f # v0.2.1
     permissions:
       contents: read
       actions: write # a save prunes the caches it replaces
@@ -75,7 +75,7 @@ jobs:
     name: KittyCode
     needs: changes
     if: ${{ needs.changes.outputs.kittycode == 'true' || contains(fromJSON('["schedule", "workflow_dispatch", "merge_group"]'), github.event_name) }}
-    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@83acce2bfecbdc98a5265272a453ebb542af4ad2 # v0.1.11
+    uses: g-cqd/swift-ci/.github/workflows/swift-ci.yml@65a012cbbe2c991628e7dfa71065c73631b6358f # v0.2.1
     permissions:
       contents: read
       actions: write # a save prunes the caches it replaces
