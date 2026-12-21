@@ -41,7 +41,12 @@ struct GitDiffSunsetExtension: SunsetPaneAppExtension {
             )
         ],
         fileHandlers: [
-            .init(paneKind: "atelier.git-diff", extensions: ["diff", "patch"], handlesDirectories: true)
+            .init(
+                paneKind: "atelier.git-diff",
+                extensions: ["diff", "patch"],
+                filenames: [".git"],
+                handlesDirectories: true
+            )
         ],
         requestedScopes: [
             .uiPane, .uiSettings, .uiTheme, .uiDialogs, .storageOwn,
