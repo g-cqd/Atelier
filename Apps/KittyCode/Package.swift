@@ -31,13 +31,13 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Packages/AtelierCore"),
-        .package(url: "https://github.com/g-cqd/TerminalKit.git", from: "0.1.5"),
+        .package(url: "https://github.com/g-cqd/TerminalKit.git", from: "0.1.6"),
         .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.2"),
-        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.13"),
+        .package(url: "https://github.com/g-cqd/Aemi.git", from: "0.1.14"),
         .package(url: "https://github.com/g-cqd/AemiLegacy.git", from: "0.1.3"),
         // AtelierCore's own pin, URL and revision alike: SwiftPM rejects one package identity at two locations or
         // versions in the same graph.
-        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.9")
+        .package(url: "https://github.com/g-cqd/AemiJSON.git", from: "0.2.12")
     ],
     targets: [
         // Layer 2d — File system browsing
